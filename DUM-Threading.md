@@ -26,6 +26,18 @@ stackThread.join();
 
 The interruptor wakes the stack thread as soon as DUM has something to send.
 
+## Everything in one thread
+
+The simplest programs, tests especially, can run the stack and DUM in the same loop. Do not start the stack's thread:
+
+```cpp
+while (running)
+{
+   stack.process(10);        // wait up to 10 ms for network events
+   while (dum.process()) {}  // then handle everything queued for DUM
+}
+```
+
 ## DUM in its own thread
 
 `DumThread` runs the DUM process loop for you: construct it with the DUM, then `run`, and later `shutdown` and `join`. Callbacks then run on that thread, and the rest of your application must reach DUM as below. [`repro`](https://github.com/resiprocate/resiprocate/blob/master/repro/ReproRunner.cxx) uses it.
@@ -56,6 +68,8 @@ class PlaceCall : public resip::DumCommandAdapter
 
 dum.post(new PlaceCall(dum, target));   // DUM takes ownership
 ```
+
+`DumCommandAdapter` does not implement `clone`. A command you give to `dum.post` does not need it; one you post with a delay through the stack does.
 
 For delayed commands, see [Timers](DUM-Application-Lifecycle#timers).
 

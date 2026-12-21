@@ -20,6 +20,8 @@ dum.addServerSubscriptionHandler("refer", &handler);   // REFERs you receive
 dum.addOutOfDialogHandler(resip::REFER, &handler);     // REFER outside a call
 ```
 
+If you do not install a server `refer` handler of your own, DUM has a default one, so REFERs you accept still work.
+
 ## Transferring a call
 
 | Transfer | Call |
@@ -38,6 +40,16 @@ Normally a REFER creates a subscription, over which the other side reports how t
 ```cpp
 call->refer(target, false);                      // blind
 call->refer(target, otherCallHandle, false);     // attended
+```
+
+For a REFER outside a call, add the headers yourself:
+
+```cpp
+auto refer = dum.makeOutOfDialogRequest(target, resip::REFER);
+refer->header(resip::h_ReferTo) = referTo;
+refer->header(resip::h_ReferSub).value() = "false";
+refer->header(resip::h_Supporteds).push_back(resip::Token(resip::Symbols::NoReferSub));
+dum.send(refer);
 ```
 
 Use it when you do not care about the outcome. If the other side agrees, `onReferAccepted` gets a subscription handle that is not valid, and no NOTIFYs follow. It may also refuse the request to skip the subscription, in which case you get the usual one, so check the handle.

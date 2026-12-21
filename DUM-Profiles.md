@@ -65,15 +65,55 @@ std::shared_ptr<resip::UserProfile> Call::selectUASUserProfile(const resip::SipM
 
 Profiles are shared with DUM and read on the DUM thread. Do not change one from another thread after handing it over.
 
-## Some defaults
+## Settings in `Profile`
 
-| Setting | Default |
+These can be set on any profile and are inherited. Times are in seconds.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `setDefaultRegistrationTime` | 3600 | Requested registration lifetime |
+| `setDefaultMaxRegistrationTime` | 0, no limit | Longest lifetime accepted |
+| `setDefaultRegistrationRetryTime` | 0, no retry | Retry a failed registration after this long |
+| `setDefaultSubscriptionTime` | 3600 | Requested subscription lifetime |
+| `setDefaultPublicationTime` | 3600 | Requested publication lifetime |
+| `setDefaultStaleCallTime` | 180 | Give up on an outgoing call with no final response |
+| `setDefaultStaleReInviteTime` | 40 | The same for a re-INVITE |
+| `setDefaultSessionTime`, `setDefaultSessionTimerMode` | 1800, caller refreshes | [Session timers](DUM-Invite-Sessions#session-timers) |
+| `set1xxRetransmissionTime` | 60 | Repeat interval for provisional responses |
+| `set1xxRelResubmitTime` | 150 | The same for reliable provisionals |
+| `setKeepAliveTimeForDatagram`, `setKeepAliveTimeForStream` | 30, 180 | [Keepalives](DUM-Client-Outbound#keepalives); 0 disables |
+| `setOutboundProxy` | none | Where to send requests |
+| `setForceOutboundProxyOnAllRequestsEnabled` | off | Use the proxy for in-dialog requests too. This departs from RFC 3261 |
+| `setExpressOutboundAsRouteSetEnabled` | off | Express the outbound proxy as a Route header |
+| `setOverrideHostAndPort` | none | Host and port to put in Via and Contact |
+| `setFixedTransportPort`, `setFixedTransportInterface` | none | Send from a particular transport |
+| `setRportEnabled` | on | Add `rport` to Via |
+| `setRinstanceEnabled` | on | Add `rinstance` to the Contact |
+| `setUserAgent` | none | The User-Agent header |
+| `setProxyRequires` | none | The Proxy-Require header |
+| `setUserAgentCapabilities`, `setMethodsParamEnabled` | none, off | Contact parameters describing what you support |
+| `setAdvertisedCapabilities` | | Which headers (Allow, Supported and so on) to include |
+| `setOutboundDecorator` | none | [Change messages as they are sent](DUM-Customizing-Messages#outbound-decorators) |
+
+The message reliability (PRACK) modes are `MasterProfile` settings, so they are not listed. See [`Profile.hxx`](https://github.com/resiprocate/resiprocate/blob/master/resip/dum/Profile.hxx) for the rest.
+
+## Checking incoming requests
+
+The `MasterProfile` also controls what DUM rejects before your handlers see it. Unsupported methods, schemes, option tags and content types are refused.
+
+| `MasterProfile` setting | Default |
 |---|---|
-| Registration and subscription time | 3600 s |
-| Registration retry after failure | disabled |
-| Session timer interval | 1800 s |
-| Session timer refresher preference | caller |
-| Reliable provisionals (PRACK) | never |
+| `validateContentEnabled()` (Content-Type and Content-Encoding) | on |
+| `validateContentLanguageEnabled()` | off |
+| `validateAcceptEnabled()` (Accept) | off |
+
+Each returns a reference, so assign to it: `master->validateAcceptEnabled() = true;`. To be told when a request is rejected, implement `RequestValidationHandler` and install it with `setRequestValidationHandler`.
+
+## GRUU
+
+To use a GRUU (RFC 5627), set an instance id and `profile->gruuEnabled() = true`. DUM takes the public GRUU from the registration response and uses it as the Contact.
+
+## Supported methods and types
 
 A new `MasterProfile` supports the `sip` scheme and INVITE, ACK, CANCEL, OPTIONS, BYE and UPDATE. Add what else you need, for example:
 

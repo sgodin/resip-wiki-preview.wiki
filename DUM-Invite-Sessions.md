@@ -100,9 +100,9 @@ class Call : public resip::AppDialogSet
 
       void onConnected(resip::ClientInviteSessionHandle h)
       {
-         if (mConnected.getCallId().empty())    // first branch to answer
+         if (mUACConnectedDialogId.getCallId().empty())    // first branch to answer
          {
-            mConnected = h->getDialogId();
+            mUACConnectedDialogId = h->getDialogId();
             mSession = h->getSessionHandle();
          }
          else
@@ -122,11 +122,11 @@ class Call : public resip::AppDialogSet
    private:
       bool isStaleFork(const resip::DialogId& id) const
       {
-         return !mConnected.getCallId().empty() && id != mConnected;
+         return !mUACConnectedDialogId.getCallId().empty() && id != mUACConnectedDialogId;
       }
 
       resip::InviteSessionHandle mSession;
-      resip::DialogId mConnected{resip::Data::Empty, resip::Data::Empty, resip::Data::Empty};
+      resip::DialogId mUACConnectedDialogId{resip::Data::Empty, resip::Data::Empty, resip::Data::Empty};
 };
 ```
 
@@ -186,6 +186,8 @@ void onPrack(resip::ServerInviteSessionHandle h, const resip::SipMessage&) overr
 
 Call `accept` when the user answers. If the PRACK has not arrived yet, DUM holds the 200 until it does. If the INVITE had no SDP, call `provideOffer` in `onOfferRequired` before any reliable provisional: the first one has to carry an offer.
 
+DUM does not handle overlapping reliable provisionals that carry a body: while one is waiting for its PRACK, later provisionals are queued. It resends a reliable provisional periodically while the call rings; `set1xxRelResubmitTime` sets the interval (default 150 seconds).
+
 **Placing a call.** Nothing more is needed: DUM sends the PRACKs, and SDP in a reliable response arrives in `onAnswer` or `onOffer` as usual. An offer in a reliable response is answered with `provideAnswer`, which goes in the PRACK. To send a new offer in a PRACK, call `provideOffer` from within `onAnswer`; UPDATE is the better way to renegotiate.
 
 ## Session timers
@@ -194,9 +196,16 @@ To use RFC 4028 session timers:
 
 ```cpp
 master->addSupportedOptionTag(resip::Token(resip::Symbols::Timer));
-master->setDefaultSessionTime(1800);
+master->setDefaultSessionTime(1800);                                       // seconds
 master->setDefaultSessionTimerMode(resip::Profile::PreferCallerRefreshes);
 ```
+
+| Mode | Preferred refresher |
+|---|---|
+| `PreferCallerRefreshes` (default) | the side that placed the call |
+| `PreferCalleeRefreshes` | the side that received it |
+| `PreferLocalRefreshes` | your application |
+| `PreferRemoteRefreshes` | the other side |
 
 The refresher is negotiated, so the other side may not follow your preference. If it does not support session timers, you refresh. `refreshSession` checks on demand that the far end still has the call.
 
@@ -212,6 +221,9 @@ These show the general shape of the state machines. They date from 2005, so newe
 * [Server invite session](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/server-invite-sm.png)
 * [Connected session](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/connected-sm.png)
 * [UAS PRACK states](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/dum-UASPRACK-state.png)
+* [UAS PRACK message flows](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/UASPRACKFlows.png)
+* [3GPP TS 24.930 flows](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/3GPP-24.930Rel11Flows.png)
+* [Complete invite state machine (PDF)](https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/dum-fsms1.pdf)
 
 ---
 _Checked against the reSIProcate master branch, December 2026._

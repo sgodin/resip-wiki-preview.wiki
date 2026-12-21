@@ -22,7 +22,17 @@ void onReceivedRequest(resip::ServerOutOfDialogReqHandle req,
 }
 ```
 
-`answerOptions` builds a response listing your capabilities; add SDP to it before sending if you wish. DUM treats every OPTIONS as out of dialog, including one received during a call.
+`answerOptions` builds a response listing your capabilities. To include SDP:
+
+```cpp
+auto response = req->answerOptions();
+response->setContents(&sdp);
+req->send(response);
+```
+
+An OPTIONS received inside a call does not reach this handler: DUM answers it with 200 itself, as peers use it to check that the session is alive. One received in a dialog without a call, such as a subscription, does reach it.
+
+To attach your own object, or pick a [profile](DUM-Profiles) for these requests, use the [`AppDialogSet` factory](DUM-Per-Call-State) as for calls.
 
 ## Paging (MESSAGE)
 

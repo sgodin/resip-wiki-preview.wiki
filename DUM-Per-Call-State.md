@@ -76,6 +76,7 @@ class MyUserAgent
       void registerCall(Call* call)   { mCalls.insert(call); }
       void unregisterCall(Call* call) { mCalls.erase(call); }
 
+      // Call on the DUM thread only
       void endAllCalls()
       {
          std::set<Call*> calls = mCalls;   // iterate a copy: ending a call changes the set
@@ -97,6 +98,8 @@ Call::~Call()
    mUserAgent.unregisterCall(this);
 }
 ```
+
+`registerCall`, `unregisterCall` and `endAllCalls` all run on the DUM thread and the set has no lock. From another thread, post a command that calls `endAllCalls` (see [Threading](DUM-Threading#calling-dum-from-another-thread)).
 
 `AppDialogSet::end` ends everything in the dialog set, and cancels a call that has not been answered. Destroying the DUM runs these destructors too, so the `MyUserAgent` must outlive it.
 
@@ -159,6 +162,8 @@ The first two matter when the same address of record is registered through two p
 ## Per-dialog state
 
 A forked request creates one dialog set with several dialogs, all served by the same `AppDialogSet`. [Invite sessions](DUM-Invite-Sessions#forking) shows how to handle that. If each branch also needs its own state, derive from `AppDialog` too and return it from `AppDialogSet::createAppDialog`. Reach it with `handle->getAppDialog()`. Most applications need only the `AppDialogSet`.
+
+For an incoming request, if the data is not known when the object is created, store it later, for example in `onNewSession`.
 
 ---
 _Checked against the reSIProcate master branch, December 2026._

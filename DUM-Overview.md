@@ -56,7 +56,7 @@ A handler is an interface you implement and give to DUM. Install the ones for wh
 | `InviteSessionHandler` | place or receive calls | `setInviteSessionHandler` |
 | `ClientRegistrationHandler` | register with a registrar | `setClientRegistrationHandler` |
 | `ServerRegistrationHandler` | accept inbound REGISTER requests (you are the registrar) | `setServerRegistrationHandler` |
-| `ClientSubscriptionHandler` | subscribe to another party's state: presence, message waiting, REFER progress | `addClientSubscriptionHandler` (per event package) |
+| `ClientSubscriptionHandler` | subscribe to another party's state: presence, message waiting, REFER/transfer progress | `addClientSubscriptionHandler` (per event package) |
 | `ServerSubscriptionHandler` | accept SUBSCRIBE requests and send NOTIFYs, or accept REFERs | `addServerSubscriptionHandler` (per event package) |
 | `ClientPublicationHandler` | publish your state to a server with PUBLISH | `addClientPublicationHandler` (per event package) |
 | `ServerPublicationHandler` | accept PUBLISH requests from others | `addServerPublicationHandler` (per event package) |
@@ -64,10 +64,28 @@ A handler is an interface you implement and give to DUM. Install the ones for wh
 | `ServerPagerMessageHandler` | receive MESSAGE requests outside a call | `setServerPagerMessageHandler` |
 | `OutOfDialogHandler` | send or answer other standalone requests, such as OPTIONS | `addOutOfDialogHandler` (per method) |
 | `RedirectHandler` | want to watch or veto 3xx redirects | `setRedirectHandler` |
-| `DialogSetHandler` | want provisional responses that arrive for non-INVITE usages | `setDialogSetHandler` |
+| `DialogSetHandler` | want to see 100 Trying, for calls and other requests, and provisionals that create no dialog | `setDialogSetHandler` |
 | `DumShutdownHandler` | shut down cleanly (every application) | passed to `shutdown` |
 
 A missing handler matters: several `make...` calls throw without one, and incoming requests of that kind are refused. DUM does not take ownership of handlers, so they must outlive it.
+
+## Replaceable parts
+
+DUM does these jobs with objects you can replace or add. All are optional; install them before processing starts.
+
+| Object | Job | Installed with |
+|---|---|---|
+| `ClientAuthManager` | Answer digest challenges | `setClientAuthManager` |
+| `ServerAuthManager` | [Challenge incoming requests](DUM-Registration-and-Authentication#challenging-requests) | `setServerAuthManager` |
+| `RedirectManager` | [Follow 3xx responses](DUM-REFER-and-Redirects#redirects) | `setRedirectManager` (one is there by default) |
+| `KeepAliveManager` | [Send keepalives](DUM-Client-Outbound#keepalives); derive from it to track the connections in use | `setKeepAliveManager` |
+| `RegistrationPersistenceManager` | [Store registrar bindings](DUM-Registration-and-Authentication#accepting-registrations) | `setRegistrationPersistenceManager` |
+| `PublicationPersistenceManager` | [Store published documents](DUM-Subscriptions-and-Publications#accepting-publications) | `setPublicationPersistenceManager` |
+| `AppDialogSetFactory` | [Create your per-call objects](DUM-Per-Call-State) | `setAppDialogSetFactory` |
+
+## Finding things
+
+Besides the handles your handlers receive, `DialogUsageManager` can look things up: `findInviteSession` (by `DialogId`, or by a `Replaces` header), `findAppDialog` and `findAppDialogSet`.
 
 ## Sending requests
 
