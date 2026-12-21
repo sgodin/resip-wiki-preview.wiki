@@ -17,7 +17,7 @@ DialogUsageManager
 
 ## Features
 
-`DumFeature` chains process messages before and after the core. `ServerAuthManager`, `IdentityHandler` and the encryption manager are features. Add your own with `addIncomingFeature`, `addOutgoingFeature` or `setOutgoingMessageInterceptor`, before processing starts.
+`DumFeature` chains process messages before and after the core. `ServerAuthManager` and the encryption manager are features. Add your own with `addIncomingFeature`, `addOutgoingFeature` or `setOutgoingMessageInterceptor`, before processing starts.
 
 ## Lifetime
 
