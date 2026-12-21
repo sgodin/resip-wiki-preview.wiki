@@ -43,13 +43,15 @@ profile->setDigestCredential(realm, user, a1, true /* isPasswordA1Hash */);
 
 The realm is part of the hash, so it must be exactly the realm the server sends in its challenge.
 
-The string looks like `[MD5]<hex>[SHA-256]<hex>[SHA-512-256]<hex>`; without OpenSSL it holds only MD5. A bare 32 character value is also accepted, as an MD5 hash.
+The string looks like `[MD5]<hex>[SHA-256]<hex>[SHA-512-256]<hex>`; without OpenSSL it holds only MD5. A bare 32 character value is also accepted, as an MD5 hash. See [Digest Authentication SHA256 and SHA512-256 Support](Digest-Authentication-SHA256-and-SHA512%E2%80%90256-Support) for the format.
 
 ## Digest algorithms
 
 MD5, SHA-256 and SHA-512-256 are supported (RFC 7616, RFC 8760); the SHA algorithms need a build with OpenSSL (`WITH_SSL`, on by default).
 
 As a client you have nothing to configure: DUM looks at every challenge in the response and answers in the order the server listed them.
+
+For the A1 hash format, challenge configuration and upgrading stored credentials from MD5, see [Digest Authentication SHA256 and SHA512-256 Support](Digest-Authentication-SHA256-and-SHA512%E2%80%90256-Support).
 
 ## Server side: inbound requests
 

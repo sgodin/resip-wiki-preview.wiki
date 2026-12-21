@@ -8,6 +8,8 @@ Profiles hold the settings DUM applies to requests and responses.
 
 A DUM has exactly one `MasterProfile`.
 
+For SHA-256 and SHA-512-256 credentials, see [Digest Authentication SHA256 and SHA512-256 Support](Digest-Authentication-SHA256-and-SHA512%E2%80%90256-Support).
+
 A simple application with a single user can do everything with that one `MasterProfile`. As soon as there is more than one user, account or registration, give each its own `UserProfile`, and keep the `MasterProfile` for what the application as a whole supports.
 
 ## One identity
