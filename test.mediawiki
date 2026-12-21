@@ -24,7 +24,7 @@ You can browse the mailling list archives and subscibe from the [http://list.res
 * Study the example code found in rutil/test and resip/stack/test.
 * [[Design and Implementation]]
 * [[Using reSIProcate]]
-* [[Extending the stack]]
+* [[Extending-the-Stack|Extending the stack]]
 * [[Advanced topics]]
 * [[Planning pages]]
 * [[Faq|FAQ]]

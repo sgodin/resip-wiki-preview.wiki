@@ -1,7 +1,0 @@
-ReSIProcate's core transaction processing architecture uses a SIP message-based interface between the Transaction (and lower) layers and the Transaction User layers. The [[DUM Overview|Dialog Usage Manager]], which was created to simplify the creation of an user agent, is one example of a Transaction User.
-
-The following diagram:
-<br>
-<img src="https://github.com/resiprocate/resiprocate/raw/master/resip/stack/doc/ResipArchitecture.png"/>
-<br>
-shows the ReSIProcate transaction and transport architecture.  Common colors indicate related, thread-connected components. The diagram was created with OmniGraffle Pro 3.0 [http://www.omnigroup.com/applications/omnigraffle/] and updated at the 2005Q2 ReSIProcate documentation session.

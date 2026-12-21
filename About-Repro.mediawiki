@@ -66,7 +66,7 @@ repro is distributed under the [http://opensource.org/licenses/vovidapl.php Vovi
 * Ability to syncronize active registration database with another node for high availability
 * Outbound (RFC5626) Support
 * [[Using reSIProcate and repro for Federated VoIP|Federated VoIP]] based on RFC 5922 (from v1.8 onwards)
-* Configurable and flexible [[ENUM]] dialing automatically finds SIP addresses associated with phone numbers
+* Configurable and flexible [[DNS-and-ENUM|ENUM]] dialing automatically finds SIP addresses associated with phone numbers
 * [[Digest Authentication SHA256 and SHA512‐256 Support]]
 * [[REST API Admin Interface]]
 

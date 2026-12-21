@@ -1,4 +1,0 @@
-* [[Adding a new header]]
-* [[Adding a new parameter]] - TODO
-* [[Adding a new contents]] - TODO
-* [[Adding a new method]] - TODO

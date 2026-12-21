@@ -1,11 +1,11 @@
-* [[Running the stack in a multithreaded mode]]
+* [[Threading-and-Event-Loop|Running the stack in a multithreaded mode]]
 ** [[Inter-thread communication and data sharing]]
-* [[Receiving transaction termination notifications]]
+* [[Stack-Architecture|Receiving transaction termination notifications]]
 * [[Enabling Strict Routing]]
 * [[s/mime]]
-* [[DNS]]
+* [[DNS-and-ENUM|DNS]]
 * [[Using TLS]]
 * [[STUN support]]
 * [[SigComp Support]]
-* [[Random number generation]]
-* [[SipStack Event Loop]] (threads & epoll)
+* [[Random-Numbers|Random number generation]]
+* [[Threading-and-Event-Loop|SipStack Event Loop]] (threads & epoll)

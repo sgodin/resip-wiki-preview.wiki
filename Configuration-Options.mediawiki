@@ -567,7 +567,7 @@ The various options currently available in the configuration system are:
       --enable-random-thread-local
       --disable-random-thread-local
         Use Thread Local Storage with random_r() to generate random numbers?
-        See [[Random_number_generation]] for details.
+        See [[Random-Numbers|Random number generation]] for details.
 
       --enable-google-cpuperf
       --disable-google-cpuperf

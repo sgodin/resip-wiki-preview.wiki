@@ -2,15 +2,15 @@
 * [[Why did we start reSIProcate]]?
 
 === Architecture ===
-* [[Architecture Overview]]
-* [[Event/Threading Model]]
+* [[Stack-Architecture|Architecture Overview]]
+* [[Threading-and-Event-Loop|Event/Threading Model]]
 * [[Use of FIFOs]]
 
 === TransactionState ===
 
 === DNS resolution ===
-* [[Why Asynchronous DNS]]
-* [[Interaction with the Transaction]]
+* [[DNS-and-ENUM|Why Asynchronous DNS]]
+* [[DNS-and-ENUM|Interaction with the Transaction]]
 
 === TransportSelector ===
 * [[Transport Selector What is it for?|What is it for?]]
@@ -23,7 +23,7 @@
 * DTLS
 * WS (WebSocket)
 * WSS (Secure WebSocket)
-* [[Transport Class Layout]]
+* [[Stack-Architecture|Transport Class Layout]]
 * Adding new transports
 Note: Some of this content still needs to be written
 
@@ -38,8 +38,8 @@ Note: Some of this content still needs to be written
 === Contents ===
 
 === Data ===
-* [[Data Overview]]
-* [[Data Memory Management]]
+* [[Data-Class|Data Overview]]
+* [[Data-Class|Data Memory Management]]
 
 === Timers ===
 
