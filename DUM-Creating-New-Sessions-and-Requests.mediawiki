@@ -1,6 +1,0 @@
-*INVITE Sessions
-*Registration Sessions
-*Subscription Sessions
-*Publication Sessions
-*Pager Messages
-*[[Out of Dialog Requests]]

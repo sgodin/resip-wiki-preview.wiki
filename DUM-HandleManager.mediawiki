@@ -1,1 +1,0 @@
-he HandleManager keeps track of Handles, mapped by Id.  When a Handled object is created it is passed a reference to its HandleManager.  The Handled object calls HandleManager::create() which registers it with the HandleManager.  The HandleManager assigns the Handled object an Id (returned by HandleManager::create()).

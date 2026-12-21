@@ -1,2 +1,2 @@
-*[[DUMv2]]
+*DUMv2
 *[[Improving Performance]]

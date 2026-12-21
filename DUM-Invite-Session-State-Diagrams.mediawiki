@@ -1,6 +1,0 @@
-These Diagrams were contributed by Micky Kaufmann and represent the Invite State Machine as of SVN version 5508 (October 2005)
-
-* [https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/client-invite-sm.png Client Invite State Machine (PNG)]
-* [https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/server-invite-sm.png Server Invite State Machine (PNG)]
-* [https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/connected-sm.png Connected Invite State Machine (PNG)]
-* [https://github.com/resiprocate/resiprocate/raw/master/resip/dum/doc/dum-fsms1.pdf Complete Invite State Machine (PDF)]

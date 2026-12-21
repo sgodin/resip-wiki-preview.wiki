@@ -1,6 +1,0 @@
-*[[DUM Redirect Manager|Redirect Manager]]
-*[[DUM Client Auth Manager|Client Auth Manager]]
-*[[DUM Server Auth Manager|Server Auth Manager]]
-*[[DUM Registration Persistence Manager|Registration Persistence Manager]]
-*[[DUM Subscription Persistence Manager|Subscription Persistence Manager]]
-*[[DUM Keep Alive Manager|Keep Alive Manager]]

@@ -1,7 +1,0 @@
-*Finding Usages
-*Invite Sessions
-**Initiating a new UAC Invite Session
-**Handling a UAS Invite Session
-**Ending an Invite Session
-*Registrations
-	

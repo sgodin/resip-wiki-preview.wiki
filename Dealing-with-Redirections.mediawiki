@@ -1,1 +1,0 @@
-For all 3xx responses DUM will automatically try the candidate contacts one at a time (in q value order) until one is successful.  Dum offers notification and control over this process if you install a RedirectHandler via dum->setRedirectHandler().  See RedirectHandler.hxx for callback methods.

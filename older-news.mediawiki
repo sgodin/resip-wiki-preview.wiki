@@ -16,7 +16,7 @@
 
 2013-12-09 - '''Please test''' the latest upcoming '''v1.9.0 beta''' (including WebRTC support) from [https://www.resiprocate.org/files/pub/reSIProcate/preview/ the preview directory] and give feedback on the mailing lists.  See [[ReSIProcate_1.9_Release|the v1.9.0 release page (draft)]] for details of new features, including WebSocket/WebRTC, DSO, Python, PRACK and more.
 
-2013-11-12 - '''UAS Prack support is finally arriving!''' - see the [[UAS Prack Announcement page]] for details.
+2013-11-12 - '''UAS Prack support is finally arriving!''' - see the [[DUM Invite Sessions]] for details.
 
 2013-08-05 - '''The reSIProcate 1.8.12 release is now available!''' - see the [[reSIProcate 1.8 Release|release page]] for details.
 
