@@ -33,7 +33,7 @@ registration->addBinding(resip::NameAddr("sip:alice@192.0.2.20:5060"));
 registration->removeBinding(resip::NameAddr("sip:alice@192.0.2.20:5060"));
 ```
 
-* Give the profile `setOverrideHostAndPort` if you use `addBinding`. Without it DUM leaves the host of its own Contact for the stack to fill in, which the stack does only when there is a single Contact, so your first binding is sent without a host.
+* In releases up to 1.15.0, give the profile `setOverrideHostAndPort` if you use `addBinding`. DUM leaves the host of its own Contact for the stack to fill in, and in those releases the stack does so only when there is a single Contact, so your first binding is sent without a host. Later code fills in every empty host.
 * A successful `removeBinding` is reported by `onRemoved`, not `onSuccess`. The registration goes on for the other bindings.
 * Only one change can wait while a REGISTER is outstanding; a second throws `UsageUseException`.
 

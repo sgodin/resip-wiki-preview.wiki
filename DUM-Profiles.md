@@ -119,7 +119,7 @@ An [anonymous profile](#anonymous-calls) uses the temporary GRUU instead, so tha
 
 A successful registration changes the profile it was sent with, or the `MasterProfile`:
 
-* **Service-Route** (RFC 3608). DUM stores it, and uses it as the route of new requests sent with that profile. A response without the header clears it. DUM does not apply it to a request whose Contact is a GRUU.
+* **Service-Route** (RFC 3608). DUM stores it, and uses it as the route of new requests sent with that profile. A response without the header clears it. It is not applied to REGISTER. In releases up to 1.15.0 it is also not applied to a request whose Contact is a GRUU.
 * **GRUUs**, as above.
 * The [outbound flow](DUM-Client-Outbound), when outbound is in use.
 
