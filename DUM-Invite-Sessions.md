@@ -213,6 +213,123 @@ The refresher is negotiated, so the other side may not follow your preference. I
 
 INFO and MESSAGE arrive as `onInfo` and `onMessage`. Answer each with `acceptNIT` or `rejectNIT`. Send them with `info` and `message`. For REFER, see [REFER and redirects](DUM-REFER-and-Redirects).
 
+## UPDATE
+
+UPDATE (RFC 3311) changes a session without a re-INVITE. It is in the `MasterProfile`'s supported methods already, with `application/sdp` as its accepted body, so there is nothing to enable. DUM sends one only if the other side listed UPDATE in `Allow`.
+
+| DUM sends UPDATE | When |
+|---|---|
+| Without SDP | To refresh the session timer, and for `refreshSession` and `targetRefresh` on a connected call |
+| With an offer | When you call `provideOffer` before the call is answered and after a reliable provisional response has completed an offer and answer. This needs [PRACK](#reliable-provisional-responses-prack) |
+
+On a connected call `provideOffer` sends a re-INVITE, not an UPDATE.
+
+An UPDATE you receive with an offer arrives in `onOffer`: answer it with `provideAnswer` or `reject`. One without an offer arrives in `onUpdateNoOfferAnswer`, before DUM responds to it. Return 200 to accept it, which is the default, or a status from 400 to 699 to reject it:
+
+```cpp
+int onUpdateNoOfferAnswer(resip::InviteSessionHandle h, const resip::SipMessage& update) override
+{
+   // for example, look for a new P-Asserted-Identity
+   return 200;
+}
+```
+
+To stop using UPDATE, call `master->removeSupportedMethod(resip::UPDATE)`; session refreshes then use a re-INVITE or OPTIONS. You cannot do this and use PRACK.
+
+### When a session refresh is rejected
+
+RFC 4028 extends a session only when a refresh succeeds. DUM makes an exception for responses that show the other side still has the call: by default 405, 415, 420, 488 and 501 restart the timer. The same codes apply when you reject the other side's UPDATE from `onUpdateNoOfferAnswer`. Change the set with `setSessionRefreshKeepAliveRejectionCodes`; an empty set follows the RFC strictly. Read the warning in [`Profile.hxx`](https://github.com/resiprocate/resiprocate/blob/master/resip/dum/Profile.hxx) before adding codes.
+
+## Glare: both sides change the session at once
+
+While DUM has a re-INVITE or UPDATE outstanding, it answers one from the other side with 491 (Request Pending). When DUM receives a 491 it waits and sends its request again, as RFC 3261 section 14.1 describes: between 2.1 and 4 seconds if you placed the call, up to 2 seconds if you received it. You do nothing.
+
+If the other side's offer arrives while DUM is still waiting to retry yours, you get `onOfferRejected` for your offer and then `onOffer` for theirs.
+
+To treat a 491 as an ordinary rejection instead of retrying, set `profile->setHandleInviteSession491AsGeneralFailureEnabled(true)`.
+
+`provideOffer` and `requestOffer` throw when the session is in a state that does not allow them, for example while another offer is outstanding. Make the next change after `onAnswer`, `onOfferRejected` or `onOffer` has settled the current one.
+
+## When a call fails or stalls
+
+Besides `onFailure` and `onTerminated`, these report trouble. They have default implementations, so override one only to change what happens.
+
+| Callback | Called when | Default |
+|---|---|---|
+| `onStaleCallTimeout` | An outgoing call has had no final response within the stale call time (180 seconds) | Only logs. DUM then calls `terminate` |
+| `terminate` | DUM has decided to give up on an outgoing call | `AppDialogSet::end()`, which cancels all branches |
+| `onStaleReInviteTimeout` | A re-INVITE has had no final response within the stale re-INVITE time (40 seconds) | Ends the call with BYE |
+| `onAckNotReceived` | No ACK arrived for a 200 you sent | Ends the call with BYE |
+| `onSessionExpired` | The session timer ran out | Ends the call with BYE |
+| `onIllegalNegotiation` | A re-INVITE or UPDATE broke the offer and answer rules, for example a success response with no answer to your offer | Only logs |
+| `onOfferRejected` | The other side refused your offer. The previous session stays | You must implement it |
+| `onOfferRequestRejected` | The other side refused your `requestOffer` | Nothing |
+
+You may keep a call in `onAckNotReceived` by not ending it, for instance when media is arriving, so the other side evidently got the 200. If the lost 200 carried your answer, the call is then treated as connected.
+
+The times are `setDefaultStaleCallTime` and `setDefaultStaleReInviteTime` on the [profile](DUM-Profiles).
+
+## What the other side told you
+
+An `InviteSession` keeps what the peer said about itself:
+
+| Method | From the header |
+|---|---|
+| `getPeerSupportedMethods` | `Allow` |
+| `getPeerSupportedOptionTags`, `getPeerRequiresOptionsTags` | `Supported`, `Require` |
+| `getPeerSupportedMimeTypes`, `getPeerSupportedEncodings`, `getPeerSupportedLanguages` | `Accept`, `Accept-Encoding`, `Accept-Language` |
+| `getPeerAllowedEvents` | `Allow-Events` |
+| `getPeerUserAgent` | `User-Agent` or `Server` |
+| `getPeerPAssertedIdentities` | `P-Asserted-Identity` |
+
+DUM records `P-Asserted-Identity` as received. Trust it only if it came from a proxy you trust (RFC 3325).
+
+## Reporting call state (dialog events)
+
+DUM can tell you the state of every call in one place, in the terms of the dialog event package (RFC 4235). This is useful for busy lamp fields and similar. Implement `DialogEventHandler`:
+
+```cpp
+class CallStateLogger : public resip::DialogEventHandler
+{
+   public:
+      void onTrying(const resip::TryingDialogEvent& e) override { log("trying", e.getEventInfo()); }
+      void onProceeding(const resip::ProceedingDialogEvent& e) override { log("proceeding", e.getEventInfo()); }
+      void onEarly(const resip::EarlyDialogEvent& e) override { log("early", e.getEventInfo()); }
+      void onConfirmed(const resip::ConfirmedDialogEvent& e) override { log("confirmed", e.getEventInfo()); }
+      void onTerminated(const resip::TerminatedDialogEvent& e) override { log("terminated", e.getEventInfo()); }
+      void onMultipleEvents(const resip::MultipleEventDialogEvent& e) override
+      {
+         for (const auto& event : e.getEvents())
+         {
+            switch (event->getType())
+            {
+               case resip::DialogEvent::DialogEventType_Terminated:
+                  onTerminated(static_cast<const resip::TerminatedDialogEvent&>(*event));
+                  break;
+               // ... the other types the same way
+               default:
+                  break;
+            }
+         }
+      }
+
+   private:
+      void log(const char* state, const resip::DialogEventInfo& info)
+      {
+         std::cout << info.getDialogEventId() << " " << state << " "
+                   << info.getRemoteIdentity().uri() << std::endl;
+      }
+};
+```
+
+Install it before processing starts, and once:
+
+```cpp
+resip::DialogEventStateManager* states = dum.createDialogEventStateManager(&logger);
+```
+
+The states are trying, proceeding, early, confirmed and terminated; a call passes through only those that apply. A terminated event also has `getTerminatedReason` and `getResponseCode`. `states->getDialogEventInfo()` returns the current calls. To publish them, the stack has `DialogInfoContents` for the XML body.
+
 ## State diagrams
 
 These show the general shape of the state machines. They date from 2005, so newer states such as PRACK and glare handling are not all shown.

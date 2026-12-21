@@ -111,7 +111,39 @@ Each returns a reference, so assign to it: `master->validateAcceptEnabled() = tr
 
 ## GRUU
 
-To use a GRUU (RFC 5627), set an instance id and `profile->gruuEnabled() = true`. DUM takes the public GRUU from the registration response and uses it as the Contact.
+To use a GRUU (RFC 5627), set an instance id and `profile->gruuEnabled() = true`. DUM takes the public and temporary GRUUs from the registration response and stores them in the profile. New dialogs then use the public GRUU as their Contact.
+
+An [anonymous profile](#anonymous-calls) uses the temporary GRUU instead, so that the Contact does not reveal who you are.
+
+## What a registration adds to the profile
+
+A successful registration changes the profile it was sent with, or the `MasterProfile`:
+
+* **Service-Route** (RFC 3608). DUM stores it, and uses it as the route of new requests sent with that profile. A response without the header clears it. DUM does not apply it to a request whose Contact is a GRUU.
+* **GRUUs**, as above.
+* The [outbound flow](DUM-Client-Outbound), when outbound is in use.
+
+So register and place calls with the same `UserProfile`.
+
+## Anonymous calls
+
+`getAnonymousUserProfile` returns a copy of a profile whose From is `"Anonymous" <sip:anonymous@anonymous.invalid>`, keeping its credentials and other settings:
+
+```cpp
+auto anonymous = bob->getAnonymousUserProfile();
+dum.send(dum.makeInviteSession(target, anonymous, &offer));
+```
+
+Make the copy after registering, so that it has the GRUUs. DUM changes only the From, and the Contact if there is a temporary GRUU. Add the `Privacy` header (RFC 3323) yourself, and `P-Preferred-Identity` (RFC 3325) if your provider needs it.
+
+## IMS authentication user name
+
+IMS registrars expect the private user identity in the first request, before they challenge it. `setImsAuthUser` makes DUM add an `Authorization` header with an empty response to the requests it creates:
+
+```cpp
+profile->setImsAuthUser("001010123456789@ims.example.com", "ims.example.com");
+profile->setDigestCredential("ims.example.com", "001010123456789@ims.example.com", "secret");
+```
 
 ## Supported methods and types
 

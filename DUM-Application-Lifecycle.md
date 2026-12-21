@@ -76,6 +76,40 @@ DUM does not end your usages for you, and shutdown does not complete while any r
 
 Destroying the DUM deletes any dialog sets left, which runs your `AppDialogSet` destructors. Anything those destructors use must still exist.
 
+## Errors and exceptions
+
+Failures on the network are reported through callbacks. Exceptions mean that the application asked for something that cannot be done. All derive from `resip::BaseException`.
+
+| Exception | Typical cause |
+|---|---|
+| `HandleException` | Using a handle whose object is gone, or that was never set |
+| `UsageUseException`, `DialogUsage::Exception` | A call that the usage's state does not allow, such as a second offer while one is outstanding |
+| `DialogUsageManager::Exception` | A `make...` method without the handler or setting it needs |
+| `DumException` | Other misuse inside DUM |
+
+Where an exception goes if you let one out of your code:
+
+| Thrown from | Result |
+|---|---|
+| A call you make outside a callback | You catch it |
+| A callback for a received message | DUM catches and logs it. The message is left partly handled. A new request is answered 400, and an outgoing call that is being set up is ended |
+| A `DumCommand` or a timer, with your own process loop | It comes out of `dum.process` |
+| The same, with `DumThread` | Caught and logged |
+| A `DumFeature` | Not allowed: a feature must not throw |
+
+Do not let exceptions leave callbacks. Check `isValid` before using a stored handle, and catch around anything that depends on the state of a usage:
+
+```cpp
+try
+{
+   call->provideOffer(offer);
+}
+catch (const resip::BaseException& e)
+{
+   // not now: try again after the current offer is answered
+}
+```
+
 ## Common mistakes
 
 * Processing only one side: with no stack thread, your loop must call `stack.process` as well as `dum.process` (see [Threading](DUM-Threading#everything-in-one-thread))

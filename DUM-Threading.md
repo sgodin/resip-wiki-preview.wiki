@@ -73,6 +73,41 @@ dum.post(new PlaceCall(dum, target));   // DUM takes ownership
 
 For delayed commands, see [Timers](DUM-Application-Lifecycle#timers).
 
+## Sending your own messages to DUM
+
+A `DumCommand` carries the code to run. If the sender should not depend on DUM, send plain data instead: derive from `ExternalMessageBase`, post it in the same way, and register an `ExternalMessageHandler` to receive it on the DUM thread.
+
+```cpp
+class CallRequest : public resip::ExternalMessageBase
+{
+   public:
+      CallRequest(const resip::NameAddr& target) : mTarget(target) {}
+      resip::Message* clone() const override { return new CallRequest(*this); }
+      std::ostream& encode(std::ostream& strm) const override { return strm << "CallRequest " << mTarget; }
+      std::ostream& encodeBrief(std::ostream& strm) const override { return encode(strm); }
+
+      resip::NameAddr mTarget;
+};
+
+class Requests : public resip::ExternalMessageHandler
+{
+   public:
+      void onMessage(resip::ExternalMessageBase* message, bool& handled) override
+      {
+         if (auto* request = dynamic_cast<CallRequest*>(message))
+         {
+            // place the call to request->mTarget
+            handled = true;      // no other handler sees it
+         }
+      }
+};
+
+dum.addExternalMessageHandler(&requests);
+dum.post(new CallRequest(target));        // from any thread
+```
+
+DUM deletes the message afterwards.
+
 ## Alternative: a lock
 
 `process` accepts a `Mutex` or `RecursiveMutex` that it holds while handling an event. If every other DUM call takes the same lock, you can call DUM directly from other threads.

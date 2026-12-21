@@ -13,7 +13,7 @@ The Dialog Usage Manager (DUM) is the user agent layer above the reSIProcate sta
 
 | Page | Covers |
 |---|---|
-| [Application lifecycle](DUM-Application-Lifecycle) | Setup order, the process loop, timers, shutdown, common mistakes |
+| [Application lifecycle](DUM-Application-Lifecycle) | Setup order, the process loop, timers, shutdown, errors and exceptions, common mistakes |
 | [Per-call state](DUM-Per-Call-State) | `AppDialogSet`: your own object for each call |
 | [Profiles](DUM-Profiles) | Settings, identities and credentials |
 | [Registration and authentication](DUM-Registration-and-Authentication) | Client and server side |

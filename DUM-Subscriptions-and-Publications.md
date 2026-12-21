@@ -49,6 +49,25 @@ Call `update` and `send` whenever the state changes, and `end(reason)` to finish
 
 `DialogUsageManager::applyToServerSubscriptions` runs a function on each subscription for one address of record and event.
 
+### Subscription lifetimes
+
+Override these on your `ServerSubscriptionHandler` to set what you grant:
+
+| Methods | Effect on a SUBSCRIBE |
+|---|---|
+| `hasDefaultExpires`, `getDefaultExpires` | Used when there is no `Expires` header. **Without a default, such a request is rejected with 400**, and there is none unless you supply it |
+| `hasMinExpires`, `getMinExpires` | A shorter time is rejected with 423 |
+| `hasMaxExpires`, `getMaxExpires` | A longer time is cut to this |
+
+```cpp
+bool hasDefaultExpires() const override { return true; }
+uint32_t getDefaultExpires() const override { return 3600; }
+bool hasMaxExpires() const override { return true; }
+uint32_t getMaxExpires() const override { return 7200; }
+```
+
+For any other rule, override `getExpires`.
+
 ## Publishing
 
 ```cpp
