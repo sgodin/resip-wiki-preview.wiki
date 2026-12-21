@@ -82,4 +82,9 @@ The suffixes are queried in parallel. The stack waits for all of them and uses t
 
 The number must be in E.164 form: `+` followed by up to 15 digits (hyphens are ignored).
 
-> **Current limitation.** A lookup is made only for a `tel:` URI whose host is listed with `setEnumDomains`. A `tel:` URI has no host, and a `sip:+number@domain` URI is not treated as ENUM, so in practice ENUM lookups do not happen in current releases.
+A lookup is made for:
+
+* a `tel:` URI, whenever ENUM suffixes are set;
+* a `sip:` or `sips:` URI with `user=phone`, an E.164 user part, and a host listed with `setEnumDomains`. Without `user=phone` it is not looked up.
+
+> **Releases up to 1.15.0.** Only `tel:` URIs qualified, and they also had to match `setEnumDomains`. A `tel:` URI has no host, so no ENUM lookup was ever made. Later code has the behaviour above.
