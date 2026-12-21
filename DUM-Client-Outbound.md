@@ -17,6 +17,18 @@ dum.setKeepAliveManager(std::make_unique<resip::KeepAliveManager>());
 
 `addSupportedOptionTag` belongs to `MasterProfile`; the rest go on the profile used to register.
 
+## Keepalives
+
+Outbound relies on keepalives, and they are useful without it too: they hold NAT bindings open for calls and registrations.
+
+```cpp
+dum.setKeepAliveManager(std::make_unique<resip::KeepAliveManager>());
+profile->setKeepAliveTimeForDatagram(30);    // seconds, UDP
+profile->setKeepAliveTimeForStream(120);     // seconds, TCP and TLS
+```
+
+DUM then sends CRLF keepalives on the flows used by calls and registrations.
+
 ## How it behaves
 
 When a registration succeeds and the first hop supports outbound, DUM remembers that connection (the flow) in the profile, and sends later requests for that profile over it.

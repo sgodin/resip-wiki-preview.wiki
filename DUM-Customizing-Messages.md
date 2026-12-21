@@ -48,17 +48,5 @@ profile->setOutboundDecorator(std::make_shared<SdpMessageDecorator>());
 
 The message can be sent again, for example to another address; `rollbackMessage` must undo anything that would otherwise be applied twice.
 
-## Keepalives
-
-To send CRLF keepalives on the flows used by calls and registrations:
-
-```cpp
-dum.setKeepAliveManager(std::make_unique<resip::KeepAliveManager>());
-profile->setKeepAliveTimeForDatagram(30);
-profile->setKeepAliveTimeForStream(120);
-```
-
-With [client outbound](DUM-Client-Outbound), a missing reply also ends the flow and notifies you.
-
 ---
 _Checked against the reSIProcate master branch, December 2026._

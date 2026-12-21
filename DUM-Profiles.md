@@ -8,6 +8,8 @@ Profiles hold the settings DUM applies to requests and responses.
 
 A DUM has exactly one `MasterProfile`.
 
+A simple application with a single user can do everything with that one `MasterProfile`. As soon as there is more than one user, account or registration, give each its own `UserProfile`, and keep the `MasterProfile` for what the application as a whole supports.
+
 ## One identity
 
 Configure the `MasterProfile` and call `setMasterProfile`. Every `make...` method without a profile argument uses it.
@@ -38,7 +40,26 @@ A setting not made on a profile is taken from its base, and so on up the chain. 
 
 Only the settings declared in `Profile` are inherited. Credentials and other `UserProfile` settings must be set on each `UserProfile`.
 
-For incoming requests, choose the profile in [`AppDialogSet::selectUASUserProfile`](DUM-Per-Call-State#choosing-a-profile-for-incoming-calls). The default is the master profile.
+## Choosing the profile for incoming requests
+
+For requests you send, you pass the profile to the `make...` method. For requests you receive, DUM asks the [`AppDialogSet`](DUM-Per-Call-State) through `selectUASUserProfile`. The default answer is the master profile. A simple override picks the account named in the To header:
+
+```cpp
+std::shared_ptr<resip::UserProfile> Call::selectUASUserProfile(const resip::SipMessage& msg)
+{
+   const resip::Data toAor = msg.header(resip::h_To).uri().getAor();
+   for (const Account& account : mUserAgent.accounts())
+   {
+      if (resip::isEqualNoCase(toAor, account.profile->getDefaultFrom().uri().getAor()))
+      {
+         return account.profile;
+      }
+   }
+   return mUserAgent.masterProfile();
+}
+```
+
+[Choosing a profile for incoming calls](DUM-Per-Call-State#choosing-a-profile-for-incoming-calls) has a fuller lookup that also uses the connection and the registered Contact.
 
 Profiles are shared with DUM and read on the DUM thread. Do not change one from another thread after handing it over.
 

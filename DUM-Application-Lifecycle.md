@@ -11,7 +11,7 @@ Do these in order:
 7. Install your [`AppDialogSetFactory`](DUM-Per-Call-State), if you have one.
 8. Start the stack's thread and begin processing DUM.
 
-`DialogUsageManager(stack, true)` also installs the built-in Identity and, with SSL, encryption features. The default is without them.
+The `DialogUsageManager` constructor takes an optional second argument, `createDefaultFeatures`, which is `false` by default. Passing `true` adds DUM's built-in message processing: the Identity handler and, in builds with SSL, S/MIME encryption and signing of message bodies. It has nothing to do with TLS or DTLS transports: for those, give the `SipStack` a `Security` object (step 1) and add a TLS or DTLS transport.
 
 See [Your first user agent](First-User-Agent) for all of this in code.
 
@@ -78,7 +78,7 @@ Destroying the DUM deletes any dialog sets left, which runs your `AppDialogSet` 
 
 ## Common mistakes
 
-* Calling DUM from more than one thread without protection
+* Calling DUM from more than one thread without protection (see [Threading](DUM-Threading))
 * Copying a message returned by a `make...` method, instead of sending the pointer itself
 * Expecting `InviteSession::end` to cancel every branch of a forked INVITE (see [Invite sessions](DUM-Invite-Sessions#ending-a-call))
 * Not installing a transport: nothing is sent, or requests fail with 503

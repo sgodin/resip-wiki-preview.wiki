@@ -1,3 +1,10 @@
+| Specification | Covers |
+|---|---|
+| [RFC 6665](https://www.rfc-editor.org/rfc/rfc6665) | SUBSCRIBE, NOTIFY and event packages |
+| [RFC 3903](https://www.rfc-editor.org/rfc/rfc3903) | PUBLISH |
+| [RFC 3856](https://www.rfc-editor.org/rfc/rfc3856), [RFC 3863](https://www.rfc-editor.org/rfc/rfc3863) | The `presence` package and the PIDF document |
+| [RFC 3842](https://www.rfc-editor.org/rfc/rfc3842) | The `message-summary` (voicemail waiting) package |
+
 Handlers are installed per event package, such as `presence` or `message-summary`.
 
 ## Subscribing
@@ -53,7 +60,59 @@ Use the handle from `onSuccess` to `update`, `refresh` or `end`. DUM refreshes i
 
 ## Accepting publications
 
-Add PUBLISH to the supported methods, install a `ServerPublicationHandler`, and call `accept` or `reject` in `onInitial`, `onRefresh` and `onUpdate`.
+```cpp
+master->addSupportedMethod(resip::PUBLISH);
+master->addSupportedMimeType(resip::PUBLISH, resip::Mime("application", "pidf+xml"));
+dum.addServerPublicationHandler("presence", &handler);
+```
+
+A PUBLISH creates a `ServerPublication`, identified by an entity tag (ETag) that the publisher quotes in later requests.
+
+| Callback | When | What to do |
+|---|---|---|
+| `onInitial` | First PUBLISH of a document | Check it, then accept or reject |
+| `onUpdate` | New body for an existing publication | The same |
+| `onRefresh` | Publisher extends the lifetime, no body | Accept or reject |
+| `onRemoved` | Publisher withdraws it (`Expires: 0`) | Nothing: DUM sends the 200 |
+| `onExpired` | Not refreshed in time | Nothing |
+
+For the first three, answer on the handle. As with subscriptions, `accept` only builds the response; `send` sends it:
+
+```cpp
+void onInitial(resip::ServerPublicationHandle h, const resip::Data& etag,
+               const resip::SipMessage& publish, const resip::Contents* contents,
+               const resip::SecurityAttributes* attrs, uint32_t expires) override
+{
+   if (!contents)
+   {
+      h->send(h->reject(400));
+      return;
+   }
+   // store or check the document
+   h->send(h->accept(200));
+}
+```
+
+DUM adds the ETag, runs the expiry timer and answers 412 to an unknown ETag. To change the lifetime you grant, set the `Expires` header of the response before sending it.
+
+### Passing publications on to subscribers
+
+When you accept a new or changed document, DUM calls `onPublished` on the `ServerSubscriptionHandler` for each subscription with the same event and address of record. Send the NOTIFY there:
+
+```cpp
+void onPublished(resip::ServerSubscriptionHandle subscription,
+                 resip::ServerPublicationHandle publication,
+                 const resip::Contents* contents,
+                 const resip::SecurityAttributes* attrs) override
+{
+   if (contents)
+   {
+      subscription->send(subscription->update(contents));
+   }
+}
+```
+
+To keep documents beyond the life of a publication object, for instance to give new subscribers the current state or to share it between servers, install a `PublicationPersistenceManager` with `setPublicationPersistenceManager`. `InMemorySyncPubDb` in DUM is an implementation.
 
 ---
 _Checked against the reSIProcate master branch, December 2026._

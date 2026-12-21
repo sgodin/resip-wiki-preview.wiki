@@ -21,8 +21,8 @@ The Dialog Usage Manager (DUM) is the user agent layer above the reSIProcate sta
 | [Subscriptions and publications](DUM-Subscriptions-and-Publications) | SUBSCRIBE, NOTIFY, PUBLISH |
 | [REFER and redirects](DUM-REFER-and-Redirects) | Call transfer and 3xx |
 | [Out-of-dialog requests and paging](DUM-Out-of-Dialog-and-Paging) | OPTIONS, MESSAGE and others |
-| [Customizing messages](DUM-Customizing-Messages) | Changing what DUM sends; keepalives |
-| [Client outbound](DUM-Client-Outbound) | RFC 5626 |
+| [Customizing messages](DUM-Customizing-Messages) | Changing what DUM sends |
+| [Client outbound](DUM-Client-Outbound) | RFC 5626 and keepalives |
 | [Threading](DUM-Threading) | Calling DUM safely |
 | [Internals](DUM-Internals) | How it is put together |
 
@@ -45,28 +45,46 @@ DUM owns every usage and may delete it while you are not looking, for example wh
 
 Store handles, check them before use, and do not keep the raw pointer from `get()`.
 
+Use handles only on the DUM thread, the one that calls `process`. Another thread may hold a handle and pass it back to the DUM thread, but must not call through it, or check `isValid()`. See [Threading](DUM-Threading).
+
 ## Handlers
 
 A handler is an interface you implement and give to DUM. Install the ones for what your application does.
 
-| Handler | Installed with |
-|---|---|
-| `InviteSessionHandler` | `setInviteSessionHandler` |
-| `ClientRegistrationHandler` | `setClientRegistrationHandler` |
-| `ServerRegistrationHandler` | `setServerRegistrationHandler` |
-| `ClientSubscriptionHandler`, `ServerSubscriptionHandler` | `addClientSubscriptionHandler`, `addServerSubscriptionHandler` (per event package) |
-| `ClientPublicationHandler`, `ServerPublicationHandler` | `addClientPublicationHandler`, `addServerPublicationHandler` (per event package) |
-| `ClientPagerMessageHandler`, `ServerPagerMessageHandler` | `setClientPagerMessageHandler`, `setServerPagerMessageHandler` |
-| `OutOfDialogHandler` | `addOutOfDialogHandler` (per method) |
-| `RedirectHandler` | `setRedirectHandler` |
-| `DialogSetHandler` | `setDialogSetHandler` |
-| `DumShutdownHandler` | passed to `shutdown` |
+| Handler | Install it if you | Installed with |
+|---|---|---|
+| `InviteSessionHandler` | place or receive calls | `setInviteSessionHandler` |
+| `ClientRegistrationHandler` | register with a registrar | `setClientRegistrationHandler` |
+| `ServerRegistrationHandler` | accept inbound REGISTER requests (you are the registrar) | `setServerRegistrationHandler` |
+| `ClientSubscriptionHandler` | subscribe to another party's state: presence, message waiting, REFER progress | `addClientSubscriptionHandler` (per event package) |
+| `ServerSubscriptionHandler` | accept SUBSCRIBE requests and send NOTIFYs, or accept REFERs | `addServerSubscriptionHandler` (per event package) |
+| `ClientPublicationHandler` | publish your state to a server with PUBLISH | `addClientPublicationHandler` (per event package) |
+| `ServerPublicationHandler` | accept PUBLISH requests from others | `addServerPublicationHandler` (per event package) |
+| `ClientPagerMessageHandler` | send MESSAGE requests outside a call | `setClientPagerMessageHandler` |
+| `ServerPagerMessageHandler` | receive MESSAGE requests outside a call | `setServerPagerMessageHandler` |
+| `OutOfDialogHandler` | send or answer other standalone requests, such as OPTIONS | `addOutOfDialogHandler` (per method) |
+| `RedirectHandler` | want to watch or veto 3xx redirects | `setRedirectHandler` |
+| `DialogSetHandler` | want provisional responses that arrive for non-INVITE usages | `setDialogSetHandler` |
+| `DumShutdownHandler` | shut down cleanly (every application) | passed to `shutdown` |
 
 A missing handler matters: several `make...` calls throw without one, and incoming requests of that kind are refused. DUM does not take ownership of handlers, so they must outlive it.
 
 ## Sending requests
 
 The `DialogUsageManager::make...` methods (`makeInviteSession`, `makeRegistration`, `makeSubscription` and so on) return a `std::shared_ptr<SipMessage>`. Add or change headers if you need to, then pass that same pointer to `send`. Do not copy the message. `makePagerMessage` is the exception: it returns a handle.
+
+```cpp
+auto invite = dum.makeInviteSession(target, &offer);        // build it
+invite->header(resip::h_Subject) = resip::StringCategory("Lunch");  // optional changes
+dum.send(invite);                                           // send that same pointer
+
+dum.send(dum.makeSubscription(target, "presence"));         // or in one step
+
+auto page = dum.makePagerMessage(target);                   // a handle, not a message
+page->page(std::make_unique<resip::PlainContents>("Hello"));
+```
+
+`send` only queues the request. What happens next arrives in your handlers, during `process`.
 
 The API reference is at https://resiprocate.github.io/resiprocate/
 
