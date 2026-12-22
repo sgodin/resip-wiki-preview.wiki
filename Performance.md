@@ -61,7 +61,20 @@ So `intr` and `fdset` both wait with `select`, and the real difference is the bo
 * With one port, the differences between loops are modest. `common` is slower because a single thread does everything; the others are within noise of each other. Use `epoll` (or `kqueue`) when you have many sockets or connections.
 * The large TCP and UDP counts need the open file limit raised well above the default (about 280,000 descriptors are estimated for 10,000 ports, and `ulimit -n 1000000` was used), and ports that nothing else on the machine is using. With the limit at 65,536, the 5,000-port TCP run stalled after about 2,800 transactions and never finished. The 10,000-port runs were done in a clean network namespace, because the test binds about 40,000 consecutive ports.
 
-**Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, gives about 185 transactions per second for every combination of transport, loop and window: about 100 times slower than Linux, and unrelated to loop type. The cause is not the event loop. For each message it sends, the Windows build asks the operating system which local address to use (`WinCompat::determineSourceInterface`), and on this machine that call takes about 3.5 ms (it reads the table of local addresses, which here includes several virtual adapters for VPN, WSL and containers). That accounts for most of the 5 ms each transaction takes, and because the stack sends from a single thread, a faster loop does not help. A machine with fewer adapters will do better, but this lookup is the limit on Windows today, and the Linux table is the better guide to what the stack can do.
+**Why many ports are slow.** At 5,000 UDP ports the test used 12.2 seconds of user CPU and 1.1 seconds of system time for 5,000 transactions (two busy threads), and at 1,000 ports 1.1 and 0.3 seconds. The time is in the stack, not in the kernel or in WSL, and a sample of stack traces taken while it ran shows it in the same places every time: `TransportSelector::getTimeTillNextProcessMS`, `TransportSelector::process` and `InternalTransport::hasDataToSend`, with a lock taken on each. Each pass of the event loop visits every transport, whether or not it has anything to do, so the cost of a transaction grows with the number of transports even when the poll group only reports the sockets that are ready. A configuration with a few transports does not notice it.
+
+**Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, same test settings. Before the source-interface change described below, every combination gave about 185 transactions per second, whatever the transport, loop or window. The cause was not the event loop or the network: for every message the stack asked Windows for the interface a destination is reached through, using the IP Helper functions, and on this machine (seven adapters with VPN, WSL and container interfaces) that took about 3.5 ms. The Linux code uses a connected UDP socket for the same answer, which takes microseconds. Windows now tries that first (`TransportSelector::lookupRouteSource`) and falls back to IP Helper if it fails; on Windows 11 it returned the same address as the system's route lookup in every case tried. The figures are transactions per second after the change. The loop called `event` is the poll group the stack picks on Windows, which uses `WSAPoll` and has no 64-socket limit like `select`.
+
+| Transport | Ports | `common` | `intr` | `fdset` | `event` |
+|---|---|---|---|---|---|
+| UDP | 1 | 6,716 | 11,871 | 12,413 | 12,538 |
+| UDP | 100 | n/a | n/a | n/a | 14,376 |
+| UDP | 1,000 | | | | 1,716 |
+| TCP | 1 | 10,917 | 24,378 | 23,585 | 21,150 |
+| TCP | 100 | n/a | n/a | n/a | 12,008 |
+| TCP | 1,000 | | | | 970 |
+
+The `select`-based loops (`common`, `intr` and `fdset`) cannot handle 100 ports, as on Linux. Compared with Linux on the same machine, one port is about half the rate for UDP and about two thirds for TCP, and large port counts fall off in the same way. Single runs, 50,000 registrations each, within about 10%.
 
 To produce your own numbers, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV (it is a Python 2 script and needs small changes to run under Python 3).
 
