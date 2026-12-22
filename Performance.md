@@ -24,21 +24,42 @@ The old wiki had a 2011 table of `testStack` rates on Linux for several event lo
 
 **Setup.** `testStack` runs two stacks in one process and sends registrations from one to the other over loopback. All runs were on one laptop: Intel Core i7-1165G7 (4 cores, 8 threads), 2.8 GHz. Linux is Ubuntu 22.04 under WSL2 (kernel 6.6), g++ 11, Release (`-O3`). 50,000 registrations per run, the default window of 100, `--bind=127.0.0.1`. Each figure is a single run, and repeated runs differ by about 10%.
 
-**Linux, transactions per second**
+**What the columns are.** The `--thread-type` option of `testStack` selects how the stacks and the test are scheduled:
 
-| Transport | Ports | `common` | `intr` | `fdset` | `epoll` |
-|---|---|---|---|---|---|
-| UDP | 1 | 16,100 | 19,500 | 22,600 | 23,200 |
-| UDP | 100 | 16,000 | 25,000 | n/a | 25,100 |
-| UDP | 1,000 | | | | 9,100 |
-| UDP | 5,000 | | | | 1,100 |
-| TCP | 1 | 23,800 | 39,000 | 39,300 | 39,200 |
-| TCP | 100 | 17,100 | 32,100 | n/a | 29,900 |
+| Column | Threads | How the stack waits for work |
+|---|---|---|
+| `common` | One thread runs both stacks and the test | A single `select` over the sockets of both stacks, which is woken when either side has something to do |
+| `intr` | Each stack has its own thread (`InterruptableStackThread`, the older style) | Every time round the loop the thread asks the stack and every transport to add their sockets to a new `FdSet`, calls `select`, then gives the result back to the stack, which offers it to every transport and connection to see if it has work |
+| `fdset` | Each stack has its own thread (`EventStackThread`, the current style) | The same `select` system call, but through a poll group (`FdPollGrp`) that keeps the registered sockets between calls, copies its saved set instead of rebuilding it, and calls back only the sockets that are ready |
+| `epoll` | As `fdset` | The same poll group, with the Linux `epoll` system call in place of `select` |
 
-* `common` is one thread for both stacks and the test, `intr` and `fdset` give each stack its own thread with a `select`-based loop, and `epoll` its own thread with the `epoll` loop ([Threading and event loop](Threading-and-Event-Loop)). Run `testStack --help` for the list.
-* The `select`-based loop cannot handle 100 ports, because `select` limits the number of sockets. This is the reason to use `epoll` for large numbers of transports.
-* Throughput falls fast above a thousand ports. A run with 10,000 ports did not finish in three minutes.
-* Between loops, with one port, the differences are modest. Use `epoll` (or `kqueue`) when you have many sockets or connections, and do not expect a big gain on one port.
+So `intr` and `fdset` both wait with `select`, and the real difference is the bookkeeping around it. `intr` rebuilds and re-walks the whole set on every pass, which costs time in proportion to the number of transports and connections. `fdset` and `epoll` register a socket once and are told about the ones that are ready. `epoll` additionally avoids the `select` limit of 1,024 sockets per process and the linear scan of the set inside the kernel, which is why only it survives large counts. In `common` and `intr`, a thread also needs a `SelectInterruptor` (a socket pair) to be woken when the other side posts work; `fdset` and `epoll` use an equivalent in the poll group. New code should use `EventStackThread`, which is the `fdset` and `epoll` column; `intr` is kept for comparison, and the test itself calls it obsolete.
+
+**Linux, UDP, transactions per second**
+
+| Ports | `common` | `intr` | `fdset` | `epoll` |
+|---|---|---|---|---|
+| 1 | 16,100 | 19,500 | 22,600 | 23,200 |
+| 100 | 16,000 | 25,000 | n/a | 25,100 |
+| 1,000 | | | | 9,100 |
+| 5,000 | | | | 1,100 |
+| 10,000 | | | | 456 |
+
+**Linux, TCP, transactions per second**
+
+| Ports | `common` | `intr` | `fdset` | `epoll` |
+|---|---|---|---|---|
+| 1 | 23,800 | 39,000 | 39,300 | 39,200 |
+| 100 | 17,100 | 32,100 | n/a | 29,900 |
+| 1,000 | | | | 8,544 |
+| 5,000 | | | | 994 |
+| 10,000 | | | | 411 |
+
+* A port count is the number of listening ports on each of the two stacks. Each port has both a UDP and a TCP transport, so 10,000 ports is 40,000 sockets before any connections, and the TCP runs add a connection per port in use. Blank cells were not run, because `select` cannot handle them.
+* The `select`-based loops cannot handle 100 ports (`n/a`), because `select` limits the number of sockets.
+* The rate falls quickly with the number of ports: about 25,000 transactions a second at 100 ports, 9,000 at 1,000 and 1,100 at 5,000 for UDP. If you need thousands of listening sockets, expect to be well below the single-port rate.
+* With one port, the differences between loops are modest. `common` is slower because a single thread does everything; the others are within noise of each other. Use `epoll` (or `kqueue`) when you have many sockets or connections.
+* The large TCP and UDP counts need the open file limit raised well above the default (about 280,000 descriptors are estimated for 10,000 ports, and `ulimit -n 1000000` was used), and ports that nothing else on the machine is using. With the limit at 65,536, the 5,000-port TCP run stalled after about 2,800 transactions and never finished. The 10,000-port runs were done in a clean network namespace, because the test binds about 40,000 consecutive ports.
 
 **Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, gives about 185 transactions per second for every combination of transport, loop and window: about 100 times slower than Linux, and unrelated to loop type. The cause is not the event loop. For each message it sends, the Windows build asks the operating system which local address to use (`WinCompat::determineSourceInterface`), and on this machine that call takes about 3.5 ms (it reads the table of local addresses, which here includes several virtual adapters for VPN, WSL and containers). That accounts for most of the 5 ms each transaction takes, and because the stack sends from a single thread, a faster loop does not help. A machine with fewer adapters will do better, but this lookup is the limit on Windows today, and the Linux table is the better guide to what the stack can do.
 

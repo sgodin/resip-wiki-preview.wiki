@@ -167,7 +167,7 @@ Example: `Organization: Boxes by Bob`
 |---|---|---|---|
 |  | `value()` | `Data` | yes |
 
-Headers: Content-Transfer-Encoding, Cookie *(several values)*, Host, Identity, Organization, Origin, Sec-WebSocket-Accept, Sec-WebSocket-Key, Sec-WebSocket-Key1, Sec-WebSocket-Key2, Server, ShouldNotSeeThis *(several values)*, Subject, Timestamp, User-Agent.
+Headers: Content-Transfer-Encoding, Cookie *(several values)*, Host, Organization, Origin, Sec-WebSocket-Accept, Sec-WebSocket-Key, Sec-WebSocket-Key1, Sec-WebSocket-Key2, Server, ShouldNotSeeThis *(several values)*, Subject, Timestamp, User-Agent.
 
 ### TokenOrQuotedStringCategory
 
@@ -254,6 +254,18 @@ Example: `Privacy: id;critical`
 
 Headers: Privacy.
 
+### IdentityCategory
+
+An opaque signature value and parameters, as used by `Identity`. The stack parses and holds the header but does not calculate or check signatures.
+
+Example: `Identity: ZYNBbHC00VMZr2kZt6VmCvPonWJMGvQTBDqghoWeLxJfzB2a1pxAr3VgrB0SmDDjng1Wu7I=;info=<https://atlanta.example.com/atlanta.cer>`
+
+| Part | Accessor | Type | Settable |
+|---|---|---|---|
+|  | `value()` | `Data` | yes |
+
+Headers: Identity *(several values)*. Parameters: `info`.
+
 ## Parameter value types
 
 Each parameter type has its own storage and syntax, and the type of a parameter is the same on every header (see [Parameters](Headers-and-Parameters#parameters)). All have `value()`, and `param(p_x)` returns the type's value, not the parameter object, so most code never names these classes. Their differences matter when a value does not come out the way you expect.
@@ -330,7 +342,7 @@ Parameters: `branch`.
 
 ### UriParameter
 
-A URI (used by `info` on `Identity-Info`).
+A URI (used by `info` on `Identity`).
 
 Example: `;info=<https://atlanta.example.com/atlanta.cer>`
 

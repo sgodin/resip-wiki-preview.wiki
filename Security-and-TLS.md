@@ -34,17 +34,115 @@ A TLS server transport serves one domain, with the certificate and key found for
 
 ## Adding a TLS transport
 
+`SipStack::addTransport` is the one way to add a TLS transport (DUM's own `addTransport` is deprecated and does not take certificate files). The arguments that matter for TLS, in order:
+
 ```cpp
-stack.addTransport(resip::TLS, 5061, resip::V4, resip::StunDisabled,
-                   resip::Data::Empty,       // interface: all
-                   "example.com");           // the domain this transport serves
+Transport* addTransport(TransportType protocol,            // TLS (also WSS, DTLS)
+                        int port,
+                        IpVersion version = V4,
+                        StunSetting stun = StunDisabled,    // ignored for TLS
+                        const Data& ipInterface = Data::Empty,  // an IP address, or empty for all
+                        const Data& sipDomainname = Data::Empty,
+                        const Data& privateKeyPassPhrase = Data::Empty,
+                        SecurityTypes::SSLType sslType = SecurityTypes::DynamicTLS,
+                        unsigned transportFlags = 0,
+                        const Data& certificateFilename = "",
+                        const Data& privateKeyFilename = "",
+                        SecurityTypes::TlsClientVerificationMode cvm = SecurityTypes::None,
+                        bool useEmailAsSIP = false,
+                        /* WS and WSS only: connection validator and cookie factory */
+                        ...,
+                        const Data& netNs = Data::Empty);   // TCP only
 ```
 
-`addTransport` throws `Transport::Exception` if the transport cannot be created (a port in use, or TLS requested in a build without OpenSSL). The arguments after the domain are, in order: a private key pass phrase, the TLS mode, transport flags, a certificate file, a private key file, the client verification mode, and `useEmailAsSIP` (see below). Passing the certificate and key files avoids relying on file names in the store.
+It throws `Transport::Exception` if the transport cannot be created: a port in use, an interface that is not an IP address, a certificate or key that cannot be read, or TLS requested in a build without OpenSSL. Each TLS transport serves one domain, with one certificate. The stack does not choose a certificate by the server name a client sends.
 
-For the domain given, the store needs a matching certificate and key (or the two file arguments). A TLS client needs roots that can validate the servers it connects to.
+The choices are about where the certificate and key come from, and which `sipDomainname` is given.
 
-DUM's `addTransport` is deprecated. Use the stack's.
+**1. Files named after the domain, from the store.** The stack looks in the `Security` directory for `domain_cert_<domain>.pem` and `domain_key_<domain>.pem`, or finds them already loaded by `preload` or added in memory (below).
+
+```cpp
+stack.addTransport(resip::TLS, 5061, resip::V4, resip::StunDisabled,
+                   resip::Data::Empty,       // all interfaces
+                   "example.com");
+```
+
+**2. Files you name.** With `certificateFilename` and `privateKeyFilename`, any path is used, and no naming convention is needed. The certificate file may hold the whole chain, the server's certificate first. This is how repro's `TLSCertificate` and `TLSPrivateKey` settings work. Either argument may be given alone, and the other is then found by the domain name as in 1.
+
+```cpp
+stack.addTransport(resip::TLS, 5061, resip::V4, resip::StunDisabled,
+                   resip::Data::Empty, "example.com",
+                   resip::Data::Empty,                       // key pass phrase
+                   resip::SecurityTypes::DynamicTLS, 0,
+                   "/etc/myapp/example.com.chain.pem",
+                   "/etc/myapp/example.com.key.pem");
+```
+
+Both files are also added to the `Security` store under the domain if it has none for that domain yet, and they are re-read when the stack is reloaded (see the certificate store above).
+
+**3. From memory.** If the certificate and key are not files, for example because they come from a database, add them to the store first and then use form 1:
+
+```cpp
+security->addDomainCertPEM("example.com", certificatePem);
+security->addDomainPrivateKeyPEM("example.com", keyPem, keyPassPhrase);
+stack.addTransport(resip::TLS, 5061, resip::V4, resip::StunDisabled,
+                   resip::Data::Empty, "example.com");
+```
+
+**4. An encrypted private key.** Give the pass phrase as `privateKeyPassPhrase` in forms 1 and 2 (in 3 it goes with the key). The `Security` constructor also takes a default pass phrase. The header comment in `SipStack.hxx` says the argument is not used; that is out of date.
+
+**5. Without a domain: a client-only transport.** With no `sipDomainname`, the transport uses the shared TLS context of the `Security` object. It has no certificate of its own, so it can connect out to TLS servers (checked against the roots) but cannot accept connections or present a client certificate.
+
+```cpp
+stack.addTransport(resip::TLS, 0, resip::V4);   // port 0: choose one
+```
+
+**6. A TLS server that asks for client certificates**, which is form 1 or 2 with the verification mode, and optionally `useEmailAsSIP` (see below):
+
+```cpp
+stack.addTransport(resip::TLS, 5061, resip::V4, resip::StunDisabled,
+                   resip::Data::Empty, "example.com",
+                   resip::Data::Empty, resip::SecurityTypes::DynamicTLS, 0,
+                   "", "",                                  // files from the store
+                   resip::SecurityTypes::Mandatory);
+```
+
+**7. Several domains or ports.** Call `addTransport` again with another port and domain. The two share the `Security` object, its roots and its cipher list, but each has its own certificate and key.
+
+Other arguments:
+
+* `sslType`: `DynamicTLS` or `TLSv1`, see [TLS versions and ciphers](#tls-versions-and-ciphers).
+* `transportFlags`: a bit mask. `RESIP_TRANSPORT_FLAG_SYMMETRIC_CONNECTIONS` binds client connections to the listening port so connections are reused; `RESIP_TRANSPORT_FLAG_NOBIND` accepts no inbound connections; the others (`RXALL`, `TXALL`, `TXNOW`, `OWNTHREAD`) tune the event loop and are described in `Transport.hxx`.
+* `WSS` (secure WebSocket) takes the same TLS arguments, and `DTLS` takes the same except the mode, the client verification mode and `useEmailAsSIP`. A DTLS transport needs a build with DTLS support.
+* To add a transport you have made yourself, pass a `std::unique_ptr<Transport>` to the other `addTransport` overload. The stack takes ownership.
+* To remove a transport, pass its key (`transport->getKey()`) to `SipStack::removeTransport`.
+
+## WinSecurity: trusting the Windows root store
+
+On Windows, `resip/stack/ssl/WinSecurity.hxx` provides `WinSecurity`, a subclass of `Security` for clients. It exists so that a Windows application trusts the certificate authorities Windows trusts, without copying roots into a directory.
+
+```cpp
+#ifdef _WIN32
+#include "resip/stack/ssl/WinSecurity.hxx"
+#endif
+...
+resip::SipStackOptions options;
+#ifdef _WIN32
+options.mSecurity = new resip::WinSecurity;      // same arguments as Security
+#else
+options.mSecurity = new resip::Security;
+#endif
+```
+
+What it changes, compared with `Security`:
+
+* **Roots.** When the store is loaded, every certificate in the `Root` system store opened with `CertOpenSystemStore` (the trusted root certification authorities of the account running the program, as `certmgr.msc` shows them) is added as a trusted root. Then the files in the certificate directory are loaded exactly as for `Security`, so roots and domain certificates in `C:\sipCerts\` still work, and add to what the system trusts. A root you add to Windows later is not seen until the next start.
+* **Nothing else.** `WinSecurity` does not read domain certificates, private keys or user certificates from the Windows stores. The code to do so is not enabled, and the header warns the class is appropriate only for client TLS connections. A TLS server still needs `domain_cert_` and `domain_key_` files or the certificate and key given to `addTransport`, as above. S/MIME user certificates also come only from files.
+* **Other stores.** Only the `Root` store is read. The intermediate `CA` store is not, so a server whose certificate chain is incomplete, and which relies on Windows to supply an intermediate, fails to validate.
+* **The cipher list default.** The `WinSecurity` constructors default to `ExportableSuite`, where `Security` defaults to `StrongestSuite`. Pass `BaseSecurity::StrongestSuite` as the cipher list if you want the same default on both. With current OpenSSL the practical difference is small, see [TLS versions and ciphers](#tls-versions-and-ciphers).
+* **Persistence.** `Security` can write added certificates back to its directory (`onWritePEM`). `WinSecurity` does not.
+
+Use it for a Windows softphone or other client that connects to servers with certificates from public CAs. Use plain `Security` when you run a server, when you use your own CA (put its root in the directory, or load it with `addCAFile`), or when the application should trust only the roots you name rather than whatever is installed on the machine. repro does not use `WinSecurity`: it builds `Security` from its settings, so on Windows its roots come from `CertificatePath`, `CADirectory` and `CAFile`.
 
 ## TLS versions and ciphers
 

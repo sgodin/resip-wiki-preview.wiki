@@ -18,7 +18,7 @@ Each type is described, with examples, accessors and the headers and parameters 
 | `StringCategory` | Free text: `value()` | `Subject`, `Server`, `User-Agent` |
 | `UInt32Category` | `value()` | `Max-Forwards`, `Min-Expires`, `Retry-After` |
 | `ExpiresCategory` | `value()` | `Expires`, `Session-Expires` |
-| `DateCategory`, `WarningCategory`, `RAckCategory`, `PrivacyCategory`, `GenericUri` | | `Date`, `Warning`, `RAck`, `Privacy`, `Call-Info` |
+| `DateCategory`, `WarningCategory`, `RAckCategory`, `PrivacyCategory`, `IdentityCategory`, `GenericUri` | | `Date`, `Warning`, `RAck`, `Privacy`, `Identity`, `Call-Info` |
 
 The request line and status line are reached the same way, with `h_RequestLine` and `h_StatusLine`.
 
@@ -61,7 +61,7 @@ The token is `h_` followed by the header name without dashes, plural for multipl
 | From | `h_From` | `NameAddr` | RFC 3261 |
 | History-Info | `h_HistoryInfos` | `NameAddrs` | RFC 7044 (RFC 4244) |
 | Host | `h_Host` | `StringCategory` | RFC 9110 (HTTP; WebSocket handshake) |
-| Identity | `h_Identity` | `StringCategory` | RFC 8224 (RFC 4474) |
+| Identity | `h_Identitys` | `IdentityCategory` | RFC 8224 (RFC 4474) |
 | Identity-Info | `h_IdentityInfo` | `GenericUri` | RFC 4474 (obsolete; RFC 8224 has no such header) |
 | In-Reply-To | `h_InReplyTo` | `CallId` | RFC 3261 |
 | Join | `h_Join` | `CallId` | RFC 3911 |
