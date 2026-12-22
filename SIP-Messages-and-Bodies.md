@@ -1,4 +1,4 @@
-# SIP messages
+# SIP messages and bodies
 
 `SipMessage` represents a request or a response: a start line, headers and an optional body. It can be parsed from the wire or built by your code.
 
@@ -168,7 +168,7 @@ Every class below is in `resip/stack`, derives from `Contents`, and registers it
 - `Pkcs7Contents` (`application/pkcs7-mime`) and `Pkcs7SignedContents` (`application/pkcs7-signature`): the encrypted or signature part of an S/MIME body.
 - `Pkcs8Contents` (`application/pkcs8`) and `X509Contents` (`application/pkix-cert`): a PKCS#8 private key and an X.509 certificate, as bodies in their own right.
 
-See [TLS and certificates](TLS-and-Certificates) and `EncryptionManager` in DUM for how these are produced and consumed.
+See [Security and TLS](Security-and-TLS) and `EncryptionManager` in DUM for how these are produced and consumed.
 
 **Event package bodies**
 

@@ -20,18 +20,29 @@ Measure before and after any change. `resip/stack/test/testStack` runs two stack
 
 ## Measured rates
 
-The old wiki had a 2011 table of `testStack` rates on Linux for several event loops. It is not repeated here, because its hardware, kernel and build no longer exist. These are current numbers from `testStack`, run by hand on one machine: Windows 11, 8 logical processors, Release build (Visual Studio 2022), loopback, one port, registrations through two stacks in one process (`--num-runs=3000`, `--window-size=100` unless noted):
+The old wiki had a 2011 table of `testStack` rates on Linux for several event loops. It is not repeated here, because its hardware and kernel are long gone. These are current numbers.
 
-| Run | Transactions per second |
-|---|---|
-| UDP, `--thread-type=common` | 181 |
-| UDP, `--thread-type=intr` | 193 |
-| UDP, `--thread-type=fdset` | 195 |
-| UDP, `--thread-type=poll` | 137 (183 over 20,000 runs) |
-| TCP, `--thread-type=fdset` | 183 |
-| UDP, `fdset`, window 10 / 1000 | 196 / 106 |
+**Setup.** `testStack` runs two stacks in one process and sends registrations from one to the other over loopback. All runs were on one laptop: Intel Core i7-1165G7 (4 cores, 8 threads), 2.8 GHz. Linux is Ubuntu 22.04 under WSL2 (kernel 6.6), g++ 11, Release (`-O3`). 50,000 registrations per run, the default window of 100, `--bind=127.0.0.1`. Each figure is a single run, and repeated runs differ by about 10%.
 
-Read these with care. Every configuration lands near 185 per second, whatever the loop, protocol or window, which is a rate set by something other than the stack's own cost: on this Windows machine each transaction takes about 5 ms, and a Linux run of the same test is the better guide to what the stack can do. Treat the table as a record that the test passes and the loops agree with each other. To produce your own, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV.
+**Linux, transactions per second**
+
+| Transport | Ports | `common` | `intr` | `fdset` | `epoll` |
+|---|---|---|---|---|---|
+| UDP | 1 | 16,100 | 19,500 | 22,600 | 23,200 |
+| UDP | 100 | 16,000 | 25,000 | n/a | 25,100 |
+| UDP | 1,000 | | | | 9,100 |
+| UDP | 5,000 | | | | 1,100 |
+| TCP | 1 | 23,800 | 39,000 | 39,300 | 39,200 |
+| TCP | 100 | 17,100 | 32,100 | n/a | 29,900 |
+
+* `common` is one thread for both stacks and the test, `intr` and `fdset` give each stack its own thread with a `select`-based loop, and `epoll` its own thread with the `epoll` loop ([Threading and event loop](Threading-and-Event-Loop)). Run `testStack --help` for the list.
+* The `select`-based loop cannot handle 100 ports, because `select` limits the number of sockets. This is the reason to use `epoll` for large numbers of transports.
+* Throughput falls fast above a thousand ports. A run with 10,000 ports did not finish in three minutes.
+* Between loops, with one port, the differences are modest. Use `epoll` (or `kqueue`) when you have many sockets or connections, and do not expect a big gain on one port.
+
+**Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, gives about 185 transactions per second for every combination of transport, loop and window: about 100 times slower than Linux, and unrelated to loop type. The cause is not the event loop. For each message it sends, the Windows build asks the operating system which local address to use (`WinCompat::determineSourceInterface`), and on this machine that call takes about 3.5 ms (it reads the table of local addresses, which here includes several virtual adapters for VPN, WSL and containers). That accounts for most of the 5 ms each transaction takes, and because the stack sends from a single thread, a faster loop does not help. A machine with fewer adapters will do better, but this lookup is the limit on Windows today, and the Linux table is the better guide to what the stack can do.
+
+To produce your own numbers, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV (it is a Python 2 script and needs small changes to run under Python 3).
 
 ## Overload: the congestion manager
 

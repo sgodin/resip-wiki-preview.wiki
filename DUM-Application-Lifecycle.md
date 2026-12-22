@@ -2,7 +2,7 @@
 
 Do these in order:
 
-1. Create a `Security` object if you use TLS, DTLS or S/MIME (see [Certificates](Certificates)).
+1. Create a `Security` object if you use TLS, DTLS or S/MIME (see [Security and TLS](Security-and-TLS)).
 2. Create the `SipStack` and add its transports with `SipStack::addTransport`. `DialogUsageManager::addTransport` is deprecated.
 3. Create the `DialogUsageManager`.
 4. Create a `MasterProfile`, configure it, and call `setMasterProfile`. It can be set only once.

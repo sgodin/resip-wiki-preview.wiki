@@ -57,7 +57,7 @@ repro is distributed under the [http://opensource.org/licenses/vovidapl.php Vovi
 
 * Correct and comprehensive implementation of the relevant standards from the SIP working groups
 * Support for multiple transport protocols (UDP/TCP/TLS/DTLS) over both IPv4 and IPv6
-** First class [[TLSAuthentication]] support suitable for mutual TLS (with client certificates) or [[Using reSIProcate and repro for Federated VoIP|Federated VoIP]] with external peers
+** First class [[Security-and-TLS|TLS authentication]] support suitable for mutual TLS (with client certificates) or [[Using reSIProcate and repro for Federated VoIP|Federated VoIP]] with external peers
 * Rigorous security mechanisms, including the newest SIP Security IETF efforts
 * Simple user management through an embedded configuration web server
 * Use of readily available databases (currently Berkeley DB, MySQL and PostgreSQL) to store user data.
@@ -98,7 +98,7 @@ Currently repro is held as a subtree of the reSIProcate source base at http://sv
 * RFC 3263 compliant: NAPTR, SRV, A, AAAA
 * RFC 3581 compliant: Symmetric Response Routing (rport)
 * RFC 3891 compliant: Replaces header
-* RFC 3320 and RFC 4077: SigComp Compression (see [[SigComp Support]]])
+* RFC 3320 and RFC 4077: SigComp Compression (see [[SigComp]])
 * RFC 5626 compliant: Managing Client-Initiated Connections in SIP
 * RFC 4474 compliant: SIP Identity Header
 * Extendable features

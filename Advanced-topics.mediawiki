@@ -4,8 +4,8 @@
 * [[Enabling Strict Routing]]
 * [[s/mime]]
 * [[DNS-and-ENUM|DNS]]
-* [[Using TLS]]
-* [[STUN support]]
-* [[SigComp Support]]
+* [[Security-and-TLS|Security and TLS]]
+* [[STUN-in-the-Stack|STUN in the stack]]
+* [[SigComp]]
 * [[Random-Numbers|Random number generation]]
 * [[Threading-and-Event-Loop|SipStack Event Loop]] (threads & epoll)

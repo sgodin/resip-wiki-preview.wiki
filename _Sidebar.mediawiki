@@ -23,16 +23,22 @@
 * SIP stack
 ** [[Stack-Architecture|Architecture]]
 ** [[First-Stack-Program|Your first stack program]]
-** [[SIP-Messages|SIP messages]]
+** [[SIP-Messages-and-Bodies|SIP messages and bodies]]
 ** [[Headers-and-Parameters|Headers and parameters]]
+** [[Header-Value-Types|Header and parameter value types]]
 ** [[Stack-Exceptions|Exceptions]]
 ** [[Threading-and-Event-Loop|Threading and event loop]]
 ** [[DNS-and-ENUM|DNS and ENUM]]
 ** [[Performance|Performance]]
 ** [[Random-Numbers|Random numbers]]
+** [[STUN-in-the-Stack|STUN]]
+** [[SigComp|SigComp]]
 ** [[Extending-the-Stack|Extending the stack]]
 ** [[rutil-Overview|rutil]]
 ** [[Data-Class|The Data class]]
+* Security
+** [[Security-and-TLS|Security and TLS]]
+** [[ReproMutualTLSAuthenticationJitsi|Mutual TLS with Jitsi and repro]]
 * Developers
 ** [[DeveloperQuickstart|Developer Quickstart]]
 ** [https://resiprocate.github.io/resiprocate/ API Docs]

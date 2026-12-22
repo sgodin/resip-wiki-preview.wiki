@@ -36,7 +36,7 @@ DUM adds `DumException` (for example creating a session while DUM is shutting do
 
 ## Reading messages: where parsing really happens
 
-Parsing is lazy ([SIP messages](SIP-Messages#parsing-and-errors)). Receiving a message parses the start line and the headers the stack needs, and leaves the rest as text. A malformed header does not fail when the message arrives: it throws `ParseException` when you first read that header, and it throws again each time you read it. Two ways to deal with it:
+Parsing is lazy ([SIP messages and bodies](SIP-Messages-and-Bodies#parsing-and-errors)). Receiving a message parses the start line and the headers the stack needs, and leaves the rest as text. A malformed header does not fail when the message arrives: it throws `ParseException` when you first read that header, and it throws again each time you read it. Two ways to deal with it:
 
 - Ask first. `message.exists(h_Foo)` is safe, and `isWellFormed()` on a header, parameter or body object tells you whether it parsed. Both are cheap.
 - Catch around the reads. Keep the try block as narrow as you can, so you know what failed.

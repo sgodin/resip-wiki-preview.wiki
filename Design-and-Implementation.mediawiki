@@ -19,7 +19,7 @@
 * Transport Overview
 * UDP
 * TCP
-* [[TLS]]
+* [[Security-and-TLS|Security and TLS]]
 * DTLS
 * WS (WebSocket)
 * WSS (Secure WebSocket)
@@ -31,7 +31,6 @@ Note: Some of this content still needs to be written
 * [[Scanner Intro]]
 
 === Security ===
-* [[Security Overview]]
 
 === Parser ===
 

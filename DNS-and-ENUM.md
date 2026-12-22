@@ -88,3 +88,35 @@ A lookup is made for:
 * a `sip:` or `sips:` URI with `user=phone`, an E.164 user part, and a host listed with `setEnumDomains`. Without `user=phone` it is not looked up.
 
 > **Releases up to 1.15.0.** Only `tel:` URIs qualified, and they also had to match `setEnumDomains`. A `tel:` URI has no host, so no ENUM lookup was ever made. Later code has the behaviour above.
+
+## Inside the stack: how a lookup runs
+
+This section is for people changing the DNS code or tracking a problem. You do not need it to use the stack.
+
+**The parts**
+
+| Class | Role |
+|---|---|
+| `DnsResult` (`resip/stack`) | One per transaction. It knows RFC 3263: which queries to make (NAPTR, SRV, address), in what order, and which results are usable. It decides which destinations ("tuples") the transaction will try |
+| `DnsInterface` | Owned by the `TransportSelector`. Gives `DnsResult` its `DnsStub`, the mark manager, and the list of transports the stack supports. It installs the `RRVip` when `useDnsVip` is on |
+| `DnsStub` (`rutil/dns`) | Hides the resolver. It checks the cache, forwards misses, and hands results back to the stack's thread through a command queue |
+| `RRCache` | Caches answers by name and record type, like a caching DNS server, and can be flushed early. `setDnsCacheTTL` sets the minimum lifetime it keeps a record, and `setDnsCacheSize` its size |
+| `ExternalDns` | The interface to a real resolver. The stack's implementation, `AresDns`, drives ares (or c-ares), and a different resolver could be put behind this interface |
+| `RRVip` | A transform on the results that moves a destination that worked to the front (the whitelist) |
+| `TupleMarkManager` | Remembers grey and black marks on destinations, with expiry times |
+
+**One lookup, step by step**
+
+1. A new transaction creates a `DnsResult` and calls `lookup` with the target URI.
+2. `DnsResult` queues a query on the `DnsStub`. The `DnsStub` looks in `RRCache`. A hit is returned after `RRVip` has had a chance to reorder it.
+3. On a miss, the query goes to `ExternalDns`. The resolver calls back from its own socket handling, and the `DnsStub` stores the answer in the cache and puts it on its command queue.
+4. The next time the stack processes, the command is taken from the queue and `DnsResult::onDnsResult` runs. Each answer can start more queries (an SRV answer needs address lookups, a NAPTR answer needs SRV lookups), so steps 2 to 4 repeat until `DnsResult` has a tuple it wants to try.
+5. `TransactionState` calls `getNext()` for the next tuple and asks the `TransportSelector` to send to it. `DnsResult` skips any tuple with a black mark, and holds back grey ones until no others remain.
+6. If sending fails, `TransactionState` marks the tuple grey and moves to the next. A 503 with `Retry-After` marks it black until that time. A response that is not one of those whitelists the path that worked: `DnsResult` records the NAPTR, SRV and address records it followed, and `RRVip` is told to prefer each.
+
+**The whitelist.** `RRVip` keeps, for each name and record type, the one value that last worked. When an answer for that name arrives, `RRVip` moves a matching record to the front. If the preferred value is no longer in the answer, it is forgotten. The effect is that a client sticks to a working server for as long as DNS keeps offering it, and moves on when it does not.
+
+**Marks are on destinations, not on the DNS tree.** Earlier designs propagated a failure to the parent records and flushed everything when all of them were bad. The code does not do that. A mark applies to a tuple and expires on its own, so recovery after a network outage needs no flush.
+
+**Threads.** Results from the resolver reach `DnsResult` only through the `DnsStub` command queue, on the stack's own thread. Marks and whitelist changes are queued the same way.
+

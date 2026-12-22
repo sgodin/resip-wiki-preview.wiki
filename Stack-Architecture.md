@@ -73,20 +73,20 @@ You normally create them with `SipStack::addTransport`. To plug in a transport o
 
 | Member | Purpose |
 |---|---|
-| `mSecurity` | `Security` object for TLS, DTLS and S/MIME (see [TLS](Using-TLS)). The stack owns it |
+| `mSecurity` | `Security` object for TLS, DTLS and S/MIME (see [Security and TLS](Security-and-TLS)). The stack owns it |
 | `mExtraNameserverList` | DNS servers in addition to the system's |
 | `mAsyncProcessHandler` | Woken when something is posted to the stack |
 | `mPollGrp` | Event loop to register sockets with: see [Threading and event loop](Threading-and-Event-Loop). Not owned |
 | `mSocketFunc` | Called for each socket the stack creates, to set options such as DSCP |
-| `mCompression` | SigComp (see [SigComp support](SigComp-Support)). The stack owns it |
+| `mCompression` | SigComp (see [SigComp](SigComp)). The stack owns it |
 | `mUseDnsVip` | Prefer a destination that has answered before |
 
-`addTransport` throws `Transport::Exception` if it cannot add the transport, usually because the port is taken. `SipStack::Exception` reports that the stack cannot do what was asked. Parsing errors are covered in [SIP messages](SIP-Messages#parsing-and-errors).
+`addTransport` throws `Transport::Exception` if it cannot add the transport, usually because the port is taken. `SipStack::Exception` reports that the stack cannot do what was asked. Parsing errors are covered in [SIP messages and bodies](SIP-Messages-and-Bodies#parsing-and-errors).
 
 ## More
 
 * [Your first stack program](First-Stack-Program)
-* [SIP messages](SIP-Messages) and [Headers and parameters](Headers-and-Parameters)
+* [SIP messages and bodies](SIP-Messages-and-Bodies) and [Headers and parameters](Headers-and-Parameters)
 * [Threading and event loop](Threading-and-Event-Loop)
 * [Performance](Performance)
 * [Extending the stack](Extending-the-Stack)

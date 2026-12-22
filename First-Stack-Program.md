@@ -171,5 +171,5 @@ The first prints the text and the second prints `Response: 200 OK`. Each leaves 
 
 ## Next
 
-* [SIP messages](SIP-Messages) to read and change what you receive
+* [SIP messages and bodies](SIP-Messages-and-Bodies) to read and change what you receive
 * [`resip/stack/test`](https://github.com/resiprocate/resiprocate/tree/master/resip/stack/test) has more programs, including `testStack`, a load test

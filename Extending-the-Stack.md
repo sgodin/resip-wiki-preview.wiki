@@ -1,6 +1,6 @@
 # Extending the stack
 
-Try [extension headers and parameters](SIP-Messages#headers-the-stack-does-not-know) first: they need no change to the stack. Add to the stack itself when you want a typed, built-in token.
+Try [extension headers and parameters](SIP-Messages-and-Bodies#headers-the-stack-does-not-know) first: they need no change to the stack. Add to the stack itself when you want a typed, built-in token.
 
 All files below are in `resip/stack`.
 

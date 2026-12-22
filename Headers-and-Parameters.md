@@ -1,8 +1,10 @@
 # Headers and parameters
 
-Every header the stack knows has an **access token** (`h_...`) and every parameter a **parameter token** (`p_...`). `SipMessage::header` and `param` are overloaded on the token, so the return type is right without a cast. See [SIP messages](SIP-Messages) for how to use them.
+Every header the stack knows has an **access token** (`h_...`) and every parameter a **parameter token** (`p_...`). `SipMessage::header` and `param` are overloaded on the token, so the return type is right without a cast. See [SIP messages and bodies](SIP-Messages-and-Bodies) for how to use them.
 
 ## Types
+
+Each type is described, with examples, accessors and the headers and parameters that use it, in [Header and parameter value types](Header-Value-Types).
 
 | Type | Holds | Used by (for example) |
 |---|---|---|
@@ -126,7 +128,7 @@ The token is `h_` followed by the header name without dashes, plural for multipl
 | Warning | `h_Warnings` | `WarningCategorys` | RFC 3261 |
 | WWW-Authenticate | `h_WWWAuthenticates` | `Auths` | RFC 3261 |
 
-A header that is not in this table is an **extension header**: see [SIP messages](SIP-Messages#headers-the-stack-does-not-know).
+A header that is not in this table is an **extension header**: see [SIP messages and bodies](SIP-Messages-and-Bodies#headers-the-stack-does-not-know).
 
 ## Parameters
 
@@ -253,6 +255,6 @@ In a `NameAddr`, parameters may belong to the URI (inside `<>`) or to the header
 
 The value types are `DataParameter` and `QuotedDataParameter` (`Data`), `UInt32Parameter` (`uint32_t`), `ExistsParameter` (present or not), `ExistsOrDataParameter`, `QValueParameter`, and the special `BranchParameter`, `RportParameter` and `ReceivedParameter`.
 
-A parameter not listed is an **extension parameter**: see [SIP messages](SIP-Messages#headers-the-stack-does-not-know). To add either kind to the stack itself, see [Extending the stack](Extending-the-Stack).
+A parameter not listed is an **extension parameter**: see [SIP messages and bodies](SIP-Messages-and-Bodies#headers-the-stack-does-not-know). To add either kind to the stack itself, see [Extending the stack](Extending-the-Stack).
 
 *The tables were generated from `HeaderTypes.hxx` and `ParameterTypes.hxx`.*
