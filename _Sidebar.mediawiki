@@ -25,6 +25,7 @@
 ** [[First-Stack-Program|Your first stack program]]
 ** [[SIP-Messages|SIP messages]]
 ** [[Headers-and-Parameters|Headers and parameters]]
+** [[Stack-Exceptions|Exceptions]]
 ** [[Threading-and-Event-Loop|Threading and event loop]]
 ** [[DNS-and-ENUM|DNS and ENUM]]
 ** [[Performance|Performance]]

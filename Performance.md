@@ -18,6 +18,21 @@ Measure before and after any change. `resip/stack/test/testStack` runs two stack
 
 **Memory.** A parsed `SipMessage` uses much more memory than its encoded form, and a busy server holds many. An allocator such as tcmalloc or jemalloc is an easy experiment.
 
+## Measured rates
+
+The old wiki had a 2011 table of `testStack` rates on Linux for several event loops. It is not repeated here, because its hardware, kernel and build no longer exist. These are current numbers from `testStack`, run by hand on one machine: Windows 11, 8 logical processors, Release build (Visual Studio 2022), loopback, one port, registrations through two stacks in one process (`--num-runs=3000`, `--window-size=100` unless noted):
+
+| Run | Transactions per second |
+|---|---|
+| UDP, `--thread-type=common` | 181 |
+| UDP, `--thread-type=intr` | 193 |
+| UDP, `--thread-type=fdset` | 195 |
+| UDP, `--thread-type=poll` | 137 (183 over 20,000 runs) |
+| TCP, `--thread-type=fdset` | 183 |
+| UDP, `fdset`, window 10 / 1000 | 196 / 106 |
+
+Read these with care. Every configuration lands near 185 per second, whatever the loop, protocol or window, which is a rate set by something other than the stack's own cost: on this Windows machine each transaction takes about 5 ms, and a Linux run of the same test is the better guide to what the stack can do. Treat the table as a record that the test passes and the loops agree with each other. To produce your own, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV.
+
 ## Overload: the congestion manager
 
 Without one, queues grow without limit when work arrives faster than you can do it. A `CongestionManager` lets the stack refuse work instead:

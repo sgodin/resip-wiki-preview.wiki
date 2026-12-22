@@ -71,7 +71,19 @@ else
 
 A message you create with `new SipMessage` has neither line until you set one; `Helper`'s builders do that for you.
 
-The methods the stack knows are `ACK`, `BYE`, `CANCEL`, `INFO`, `INVITE`, `MESSAGE`, `NOTIFY`, `OPTIONS`, `PRACK`, `PUBLISH`, `REFER`, `REGISTER`, `SERVICE`, `SUBSCRIBE` and `UPDATE`; others are `UNKNOWN`, with the name in `methodStr()`.
+The stack knows these methods; others are `UNKNOWN`, with the name in `methodStr()`.
+
+| Method | Defined by |
+|---|---|
+| `INVITE`, `ACK`, `BYE`, `CANCEL`, `OPTIONS`, `REGISTER` | RFC 3261 |
+| `SUBSCRIBE`, `NOTIFY` | RFC 6665 (RFC 3265) |
+| `REFER` | RFC 3515 |
+| `PRACK` | RFC 3262 |
+| `UPDATE` | RFC 3311 |
+| `MESSAGE` | RFC 3428 |
+| `INFO` | RFC 6086 (RFC 2976) |
+| `PUBLISH` | RFC 3903 |
+| `SERVICE` | Not standardized |
 
 ## URIs
 
@@ -129,20 +141,46 @@ message.setContents(std::make_unique<resip::PlainContents>("Hello"));  // takes 
 
 ### Body types
 
-| Class | Content |
-|---|---|
-| `PlainContents` | `text/plain` |
-| `SdpContents` | `application/sdp` |
-| `SipFrag` | `message/sipfrag`: part of a SIP message, as in REFER notifications |
-| `ApplicationSip` | `message/sip` |
-| `MultipartMixedContents`, `MultipartAlternativeContents`, `MultipartRelatedContents` | Several bodies, in `parts()`; they nest |
-| `MultipartSignedContents`, `Pkcs7Contents`, `Pkcs8Contents`, `X509Contents` | S/MIME and certificates |
-| `Pidf`, `GenericPidfContents` | Presence |
-| `DialogInfoContents` | `application/dialog-info+xml` |
-| `MessageWaitingContents` | Message waiting indication |
-| `CpimContents`, `ExternalBodyContents`, `DtmfPayloadContents`, `MediaControlContents`, `TrickleIceContents` | As named |
-| `OctetContents` | Bytes, and any type with no class of its own |
-| `InvalidContents` | A body whose `Content-Type` could not be used |
+Every class below is in `resip/stack`, derives from `Contents`, and registers itself with the `ContentsFactory`, so a received body of that type arrives as that class. Use `dynamic_cast` on `message.getContents()` or check `message.header(h_ContentType)`.
+
+**Text and bytes**
+
+- `PlainContents`: `text/plain`. Holds the text as a `Data`; `text()` gives access to it.
+- `OctetContents`: `application/octet-stream`. Holds the bytes unchanged; use it for binary payloads.
+- `GenericContents`: a `PlainContents` for any other text type you give it, with the `Content-Type` you choose. It is not registered with the factory, so received bodies never arrive as this class.
+- `InvalidContents`: stands in for a body that could not be used, for example a malformed multipart or S/MIME body that failed to decrypt. It keeps the original bytes, and `getOriginalType()` returns the `Content-Type` that was claimed.
+
+**Session description**
+
+- `SdpContents`: `application/sdp`. A full SDP parser and builder: `session()` gives the origin, connection, bandwidth, times and attributes, and each `Medium` has its port, protocol, codecs and attributes. Predefined codecs such as `Codec::ULaw_8000` and `Codec::TelephoneEvent` are static members. See [Invite sessions](DUM-Invite-Sessions#offer-and-answer) for how DUM uses it.
+- `TrickleIceContents`: `application/trickle-ice-sdpfrag` (trickle ICE). `addAttribute`, `addMedium` and `getValues` build and read the fragment.
+
+**SIP inside SIP**
+
+- `SipFrag`: `message/sipfrag`. Holds a partial SIP message, as in the status line carried by REFER notifications. `message()` gives the contained `SipMessage`.
+- `ExternalBodyContents`: `message/external-body`. Derives from `SipFrag` and is parsed the same way.
+- `ApplicationSip`: `application/sip`. Holds a whole SIP message as its body.
+
+**Multipart and S/MIME**
+
+- `MultipartMixedContents`, `MultipartAlternativeContents`, `MultipartRelatedContents`: `multipart/mixed`, `/alternative` and `/related`. `parts()` is a list of owned `Contents`, which may themselves be multipart. `setBoundary` chooses the boundary; one is generated otherwise.
+- `MultipartSignedContents`: `multipart/signed`. First part is the signed body and the second the signature, as in S/MIME.
+- `Pkcs7Contents` (`application/pkcs7-mime`) and `Pkcs7SignedContents` (`application/pkcs7-signature`): the encrypted or signature part of an S/MIME body.
+- `Pkcs8Contents` (`application/pkcs8`) and `X509Contents` (`application/pkix-cert`): a PKCS#8 private key and an X.509 certificate, as bodies in their own right.
+
+See [TLS and certificates](TLS-and-Certificates) and `EncryptionManager` in DUM for how these are produced and consumed.
+
+**Event package bodies**
+
+- `GenericPidfContents`: `application/pidf+xml`, presence. It keeps the XML as a tree of nodes, so extensions such as RPID and data-model elements survive unchanged. `setEntity` sets the presentity and `addNamespace` registers a prefix.
+- `DialogInfoContents`: `application/dialog-info+xml` (RFC 4235). `setEntity` and `setVersion` set the document attributes, and each `Dialog` carries its id, call-id and tags, `DialogState`, direction and `Participant`s with their identity and target.
+- `MessageWaitingContents`: `application/simple-message-summary` (RFC 3842). `header(mw_voice)`, `mw_fax`, `mw_pager`, `mw_multimedia` and `mw_text` give the new and old message counts for each class, and `header(mw_account)` the account URI.
+
+**Other**
+
+- `CpimContents`: `message/cpim`, the common presence and instant messaging format (RFC 3862). The stack keeps the content as text and does not interpret it.
+- `DtmfPayloadContents`: `application/dtmf-relay`. A `DtmfPayload` has the `getButton()` character, `getEventCode()` and `getDuration()` in milliseconds.
+- `MediaControlContents`: `application/media_control+xml` (RFC 5168), used to request a video fast update. The parsed `MediaControl` has the stream ids and a `pictureFastUpdate` flag.
 
 A multipart body:
 
@@ -229,7 +267,7 @@ if (message.exists(resip::h_Contacts))
 }
 ```
 
-`isWellFormed` says whether the value can be parsed. It is not a full syntax check. `parseAllHeaders` parses everything at once, so that errors surface in one place. Building with `PEDANTIC_STACK` makes the stack parse messages fully as they arrive.
+See [Stack exceptions](Stack-Exceptions) for every exception type and what the stack does with them. `isWellFormed` says whether the value can be parsed. It is not a full syntax check. `parseAllHeaders` parses everything at once, so that errors surface in one place. Building with `PEDANTIC_STACK` makes the stack parse messages fully as they arrive.
 
 ## Older RFC 2543 peers
 
