@@ -22,7 +22,7 @@ Measure before and after any change. `resip/stack/test/testStack` runs two stack
 
 The old wiki had a 2011 table of `testStack` rates on Linux for several event loops. It is not repeated here, because its hardware and kernel are long gone. These are current numbers.
 
-**Setup.** `testStack` runs two stacks in one process and sends registrations from one to the other over loopback. All runs were on one laptop: Intel Core i7-1165G7 (4 cores, 8 threads), 2.8 GHz. Linux is Ubuntu 22.04 under WSL2 (kernel 6.6), g++ 11, Release (`-O3`). 50,000 registrations per run, the default window of 100, `--bind=127.0.0.1`. Each figure is a single run, and repeated runs differ by about 10%.
+**Setup.** `testStack` runs two stacks in one process and sends registrations from one to the other over loopback. All runs were on one laptop: Intel Core i7-1165G7 (4 cores, 8 threads), 2.8 GHz. Linux is Ubuntu 22.04 under WSL2 (kernel 6.6), g++ 11, Release (`-O3`). 50,000 registrations per run, the default window of 100, `--bind=127.0.0.1`. Each figure in the first two tables is a single run, and repeated runs differ by about 10%.
 
 **What the columns are.** The `--thread-type` option of `testStack` selects how the stacks and the test are scheduled:
 
@@ -41,9 +41,6 @@ So `intr` and `fdset` both wait with `select`, and the real difference is the bo
 |---|---|---|---|---|
 | 1 | 16,100 | 19,500 | 22,600 | 23,200 |
 | 100 | 16,000 | 25,000 | n/a | 25,100 |
-| 1,000 | | | | 9,100 |
-| 5,000 | | | | 1,100 |
-| 10,000 | | | | 456 |
 
 **Linux, TCP, transactions per second**
 
@@ -51,17 +48,33 @@ So `intr` and `fdset` both wait with `select`, and the real difference is the bo
 |---|---|---|---|---|
 | 1 | 23,800 | 39,000 | 39,300 | 39,200 |
 | 100 | 17,100 | 32,100 | n/a | 29,900 |
-| 1,000 | | | | 8,544 |
-| 5,000 | | | | 994 |
-| 10,000 | | | | 411 |
 
-* A port count is the number of listening ports on each of the two stacks. Each port has both a UDP and a TCP transport, so 10,000 ports is 40,000 sockets before any connections, and the TCP runs add a connection per port in use. Blank cells were not run, because `select` cannot handle them.
-* The `select`-based loops cannot handle 100 ports (`n/a`), because `select` limits the number of sockets.
-* The rate falls quickly with the number of ports: about 25,000 transactions a second at 100 ports, 9,000 at 1,000 and 1,100 at 5,000 for UDP. If you need thousands of listening sockets, expect to be well below the single-port rate.
+* A port count is the number of listening ports on each of the two stacks. Each port has both a UDP and a TCP transport in each stack, so 10,000 ports is 40,000 sockets before any connections.
+* The `select`-based loops cannot handle 100 ports (`n/a`), because `select` limits the number of sockets. Counts of 1,000 and more are in the next section, for `epoll` only.
 * With one port, the differences between loops are modest. `common` is slower because a single thread does everything; the others are within noise of each other. Use `epoll` (or `kqueue`) when you have many sockets or connections.
-* The large TCP and UDP counts need the open file limit raised well above the default (about 280,000 descriptors are estimated for 10,000 ports, and `ulimit -n 1000000` was used), and ports that nothing else on the machine is using. With the limit at 65,536, the 5,000-port TCP run stalled after about 2,800 transactions and never finished. The 10,000-port runs were done in a clean network namespace, because the test binds about 40,000 consecutive ports.
 
-**Why many ports are slow.** At 5,000 UDP ports the test used 12.2 seconds of user CPU and 1.1 seconds of system time for 5,000 transactions (two busy threads), and at 1,000 ports 1.1 and 0.3 seconds. The time is in the stack, not in the kernel or in WSL, and a sample of stack traces taken while it ran shows it in the same places every time: `TransportSelector::getTimeTillNextProcessMS`, `TransportSelector::process` and `InternalTransport::hasDataToSend`, with a lock taken on each. Each pass of the event loop visits every transport, whether or not it has anything to do, so the cost of a transaction grows with the number of transports even when the poll group only reports the sockets that are ready. A configuration with a few transports does not notice it.
+**Thousands of ports.** A separate set of runs measured how the rate falls as ports are added, with the stack as it was on master (commit e8578aa53) and with a change that stops each pass of the event loop visiting transports that have nothing to do. The change is not in a release yet, so treat the "Fixed" column as what to expect once it is. All figures come from one method: `epoll`, 10,000 registrations per run, the median of three runs (lowest to highest in brackets), builds run back to back, a fresh network namespace for each run and `ulimit -n 1000000`.
+
+| | Ports | Master | With the change |
+|---|---:|---:|---:|
+| UDP | 1 | 22,272 (20,920–22,676) | 22,988 (21,692–23,202) |
+| UDP | 100 | 27,701 (24,752–28,818) | 27,322 (26,810–29,240) |
+| UDP | 1,000 | 7,536 (7,418–8,460) | 26,738 (24,096–27,174) |
+| UDP | 5,000 | 838 (708–847) | 25,575 (23,641–25,641) |
+| UDP | 10,000 | 344 (287–360) | 22,075 (18,904–23,202) |
+| TCP | 1 | 33,784 (29,940–34,602) | 32,154 (28,902–33,333) |
+| TCP | 100 | 30,120 (25,063–31,153) | 30,960 (27,027–33,557) |
+| TCP | 1,000 | 7,937 (6,443–8,482) | 23,585 (21,645–25,510) |
+| TCP | 5,000 | 694 (548–708) | 15,773 (14,306–16,750) |
+| TCP | 10,000 | 221 (196–222) | 11,001 (10,638–11,236) |
+
+* With one or a hundred ports there is no measurable difference.
+* On master the rate falls steeply with the number of transports, idle or not: about 28,000 a second at 100 UDP ports, 7,500 at 1,000, 840 at 5,000 and 340 at 10,000. With the change the UDP rate falls only from about 27,000 to 22,000 over the same range.
+* TCP still drops at high port counts with the change (11,000 at 10,000 ports against 31,000 at 100). The likely reason is connection setup, since transactions rotate across the ports and so open a new connection to each; this was not profiled.
+* The large counts need the open file limit raised well above the default (about 280,000 descriptors are estimated for 10,000 ports), and ports that nothing else on the machine is using; the 10,000-port runs bind about 40,000 consecutive ports, so use a clean network namespace. With the limit at 65,536, the 5,000-port TCP run stalled after about 2,800 transactions.
+* Only `epoll` was measured. Connection garbage collection was off, which is the default.
+
+**Why many ports were slow.** At 5,000 UDP ports the test used 12.2 seconds of user CPU and 1.1 seconds of system time for 5,000 transactions (two busy threads). The time was in the stack, not in the kernel or in WSL: a sample of stack traces taken while it ran showed it in `TransportSelector::getTimeTillNextProcessMS`, `TransportSelector::process` and `InternalTransport::hasDataToSend`, with a lock taken on each. Each pass of the event loop visited every transport, whether or not it had anything to do, so the cost of a transaction grew with the number of transports even though the poll group only reports the sockets that are ready. With the change, a transport asks to be processed when it has work, and the loop serves only those.
 
 **Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, same test settings. Before the source-interface change described below, every combination gave about 185 transactions per second, whatever the transport, loop or window. The cause was not the event loop or the network: for every message the stack asked Windows for the interface a destination is reached through, using the IP Helper functions, and on this machine (seven adapters with VPN, WSL and container interfaces) that took about 3.5 ms. The Linux code uses a connected UDP socket for the same answer, which takes microseconds. Windows now tries that first (`TransportSelector::lookupRouteSource`) and falls back to IP Helper if it fails; on Windows 11 it returned the same address as the system's route lookup in every case tried. The figures are transactions per second after the change. The loop called `event` is the poll group the stack picks on Windows, which uses `WSAPoll` and has no 64-socket limit like `select`.
 
@@ -74,7 +87,7 @@ So `intr` and `fdset` both wait with `select`, and the real difference is the bo
 | TCP | 100 | n/a | n/a | n/a | 12,008 |
 | TCP | 1,000 | | | | 970 |
 
-The `select`-based loops (`common`, `intr` and `fdset`) cannot handle 100 ports, as on Linux. Compared with Linux on the same machine, one port is about half the rate for UDP and about two thirds for TCP, and large port counts fall off in the same way. Single runs, 50,000 registrations each, within about 10%.
+The `select`-based loops (`common`, `intr` and `fdset`) cannot handle 100 ports, as on Linux. Compared with Linux on the same machine, one port is about half the rate for UDP and about two thirds for TCP, and large port counts fall off in the same way (the Windows runs predate the change described above). At 5,000 ports neither UDP nor TCP finished on Windows: the test sent its first requests and received no responses before it timed out. The cause is not known. Single runs, 50,000 registrations each, within about 10%.
 
 To produce your own numbers, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV (it is a Python 2 script and needs small changes to run under Python 3).
 
