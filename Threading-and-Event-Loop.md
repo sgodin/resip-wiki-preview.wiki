@@ -66,6 +66,8 @@ stack.run();
 stack.shutdownAndJoinThreads();
 ```
 
+Call `run` before you start the thread that gives the stack cycles, not after. `run` creates the internal threads and, while doing so, switches the DNS resolver and the transports over to poll groups of their own and removes the transaction layer from the stack's interruptor. None of that is locked against a thread already running the stack, so starting your thread first is a data race. Every program in this wiki calls `run` first.
+
 A single transport can also have a thread of its own: pass `RESIP_TRANSPORT_FLAG_OWNTHREAD` in the `transportFlags` of `addTransport`.
 
 More threads do not always mean more throughput. Measure: see [Performance](Performance).
