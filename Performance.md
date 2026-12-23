@@ -78,16 +78,20 @@ So `intr` and `fdset` both wait with `select`, and the real difference is the bo
 
 **Windows.** The same laptop, Windows 11, Release build with Visual Studio 2022, same test settings. Before the source-interface change described below, every combination gave about 185 transactions per second, whatever the transport, loop or window. The cause was not the event loop or the network: for every message the stack asked Windows for the interface a destination is reached through, using the IP Helper functions, and on this machine (seven adapters with VPN, WSL and container interfaces) that took about 3.5 ms. The Linux code uses a connected UDP socket for the same answer, which takes microseconds. Windows now tries that first (`TransportSelector::lookupRouteSource`) and falls back to IP Helper if it fails; on Windows 11 it returned the same address as the system's route lookup in every case tried. The figures are transactions per second after the change. The loop called `event` is the poll group the stack picks on Windows, which uses `WSAPoll` and has no 64-socket limit like `select`.
 
-| Transport | Ports | `common` | `intr` | `fdset` | `event` |
-|---|---|---|---|---|---|
-| UDP | 1 | 6,716 | 11,871 | 12,413 | 12,538 |
-| UDP | 100 | n/a | n/a | n/a | 14,376 |
-| UDP | 1,000 | | | | 1,716 |
-| TCP | 1 | 10,917 | 24,378 | 23,585 | 21,150 |
-| TCP | 100 | n/a | n/a | n/a | 12,008 |
-| TCP | 1,000 | | | | 970 |
+| Transport | Ports | `common` | `intr` | `fdset` | `event` | `event`, with the change |
+|---|---|---|---|---|---|---|
+| UDP | 1 | 6,716 | 11,871 | 12,413 | 12,538 | 12,072 |
+| UDP | 100 | n/a | n/a | n/a | 14,376 | 13,416 |
+| UDP | 1,000 | | | | 1,716 | 2,185 |
+| UDP | 5,000 | | | | | 50 |
+| TCP | 1 | 10,917 | 24,378 | 23,585 | 21,150 | 22,967 |
+| TCP | 100 | n/a | n/a | n/a | 12,008 | 12,997 |
+| TCP | 1,000 | | | | 970 | 1,152 |
+| TCP | 5,000 | | | | | 35 |
 
-The `select`-based loops (`common`, `intr` and `fdset`) cannot handle 100 ports, as on Linux. Compared with Linux on the same machine, one port is about half the rate for UDP and about two thirds for TCP, and large port counts fall off in the same way (the Windows runs predate the change described above). At 5,000 ports neither UDP nor TCP finished on Windows: the test sent its first requests and received no responses before it timed out. The cause is not known. Single runs, 50,000 registrations each, within about 10%.
+The last column is the build with the per-pass change from the previous section, `event` loop only; the 5,000-port runs used 1,000 (UDP) and 500 (TCP) registrations instead of 50,000, because they take minutes. UDP at 2,000 and 3,000 ports gave 662 and 320 (5,000 registrations each). All are single runs, within about 10%.
+
+The `select`-based loops (`common`, `intr` and `fdset`) cannot handle 100 ports, as on Linux. With one port Windows is about half the Linux rate for UDP and about two thirds for TCP. With thousands of ports it is far slower: the change that took Linux from 840 to 25,000 transactions a second at 5,000 UDP ports gains only about 25% on Windows, which stays under 2,500 at 1,000 ports and falls to about 50 at 5,000. The poll group Windows uses (`WSAPoll`) has no efficient equivalent of `epoll`: each wait copies the whole list of sockets and the call itself, then the stack's scan of the result, take time in proportion to the number of sockets, whether or not they are ready. So a stack with thousands of listening sockets is slow on Windows however the stack itself is arranged.
 
 To produce your own numbers, run `testStack` on the target machine with the options in `testStackFlavors.py`, which sweeps protocol, port count and loop type and writes a CSV (it is a Python 2 script and needs small changes to run under Python 3).
 
